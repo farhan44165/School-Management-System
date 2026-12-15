@@ -1,0 +1,33 @@
+export function hasText(v) {
+  return typeof v === 'string' && v.trim().length > 0;
+}
+
+export function validEmail(v) {
+  return typeof v === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+}
+
+export function validPakPhone(v) {
+  if (typeof v !== 'string') return false;
+  const digits = v.replace(/[\s\-()]/g, '');
+  return /^(\+92|0)?3\d{9}$/.test(digits) || /^(\+92|0)?\d{2,3}\d{7,8}$/.test(digits);
+}
+
+export function validCnic(v) {
+  if (!v) return true;
+  const s = String(v).trim();
+  return /^\d{5}-\d{7}-\d{1}$/.test(s) || /^\d{13}$/.test(s);
+}
+
+export function positiveAmount(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0;
+}
+
+export function nonNegativeAmount(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0;
+}
+
+export function validISODate(v) {
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+}

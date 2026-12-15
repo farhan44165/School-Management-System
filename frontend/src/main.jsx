@@ -1,0 +1,58 @@
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { Provider } from 'react-redux';
+import { store } from './app/store.js';
+import { setOnlineStatus, setPendingCount, setSyncing } from './app/offlineSlice.js';
+import { syncOfflineQueue } from './services/offlineSync.js';
+import { smsApi } from './services/smsApi.js';
+import { pushToast } from './components/ui/toastSlice.js';
+import App from './App.jsx';
+import './styles/main.css';
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
+// API errors are already surfaced as toasts; don't let them pollute the console as "Uncaught (in promise)".
+window.addEventListener('unhandledrejection', (e) => {
+  const r = e.reason;
+  if (r && typeof r === 'object' && ('status' in r || 'data' in r)) e.preventDefault();
+});
+
+async function runAutoSync() {
+  const token = store.getState().auth.token;
+  const pending = store.getState().offline.pendingCount;
+  if (!navigator.onLine || !pending) return;
+
+  store.dispatch(setSyncing(true));
+  const { syncedCount, remainingCount } = await syncOfflineQueue(token);
+  store.dispatch(setPendingCount(remainingCount));
+  store.dispatch(setSyncing(false));
+
+  if (syncedCount > 0) {
+    store.dispatch(smsApi.util.invalidateTags([
+      'Dashboard', 'Students', 'Academics', 'Attendance', 'Fees', 'Finance', 'Staff', 'Exams', 'Timetable', 'Events', 'Users', 'Settings', 'Records', 'Communication',
+    ]));
+    store.dispatch(pushToast({ message: `Back online! Synced ${syncedCount} offline change(s) to server.` }));
+  }
+}
+
+window.addEventListener('online', () => {
+  store.dispatch(setOnlineStatus(true));
+  runAutoSync();
+});
+
+window.addEventListener('offline', () => {
+  store.dispatch(setOnlineStatus(false));
+  store.dispatch(pushToast({ type: 'error', message: 'You are offline. Changes will be saved locally and synced when reconnected.' }));
+});
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <Provider store={store}>
+      <App />
+    </Provider>
+  </React.StrictMode>
+);

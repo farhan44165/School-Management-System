@@ -1,0 +1,385 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  Bell, ChevronDown, Download, KeyRound, LogOut, Menu, RefreshCw,
+  Search, Trash2, Wifi, WifiOff, X, User,
+} from 'lucide-react';
+import { setPendingCount, setSyncing } from '../../app/offlineSlice.js';
+import { syncOfflineQueue } from '../../services/offlineSync.js';
+import { smsApi, useGetStudentsQuery } from '../../services/smsApi.js';
+import { pushToast } from '../ui/toastSlice.js';
+import { formatPKDate, karachiToday } from '../../utils/pkHelpers.js';
+
+const DISMISSED_KEY = 'pk_sms_dismissed_notifs';
+
+function getModuleRoute(moduleName = '') {
+  const m = String(moduleName).toLowerCase();
+  if (m.includes('student') || m.includes('admission')) return '/students';
+  if (m.includes('academic') || m.includes('class') || m.includes('subject')) return '/academics';
+  if (m.includes('attendance')) return '/attendance';
+  if (m.includes('fee')) return '/fees';
+  if (m.includes('finance') || m.includes('expense') || m.includes('income')) return '/finance';
+  if (m.includes('staff') || m.includes('payroll') || m.includes('leave')) return '/staff';
+  if (m.includes('exam') || m.includes('result')) return '/examinations';
+  if (m.includes('timetable')) return '/timetable';
+  if (m.includes('event') || m.includes('holiday')) return '/events';
+  if (m.includes('complaint')) return '/complaints';
+  if (m.includes('communication') || m.includes('message')) return '/communication';
+  if (m.includes('document')) return '/documents';
+  if (m.includes('setting') || m.includes('user') || m.includes('backup')) return '/settings';
+  return '/records';
+}
+
+const EMPTY = [];
+
+export default function TopBar({ user, school, onMenuClick, recentActivities = [], onPasswordClick, onLogout }) {
+  const dispatch   = useDispatch();
+  const navigate   = useNavigate();
+  const { isOnline, pendingCount, isSyncing } = useSelector((s) => s.offline);
+  const token      = useSelector((s) => s.auth.token);
+
+  const [notifOpen,   setNotifOpen]   = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [quickQuery,  setQuickQuery]  = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [dismissedIds, setDismissedIds] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]'); }
+    catch { return []; }
+  });
+
+  const notifRef   = useRef(null);
+  const profileRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (notifRef.current   && !notifRef.current.contains(e.target))   setNotifOpen(false);
+      if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const handler = (e) => { e.preventDefault(); setInstallPrompt(e); };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const visibleNotifications = useMemo(
+    () => recentActivities.filter((a) => !dismissedIds.includes(a.id)),
+    [recentActivities, dismissedIds],
+  );
+
+  const dismissOne = (id) => {
+    setDismissedIds((prev) => {
+      const next = prev.includes(id) ? prev : [...prev, id].slice(-100);
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const clearAllNotifs = () => {
+    const ids = recentActivities.map((a) => a.id);
+    setDismissedIds((prev) => {
+      const next = Array.from(new Set([...prev, ...ids])).slice(-100);
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const { data: stdRes } = useGetStudentsQuery(
+    { limit: 500 },
+    { skip: !searchFocused && quickQuery.length < 2 },
+  );
+  const allStudents = stdRes?.data || EMPTY;
+
+  const matchedStudents = useMemo(() => {
+    const q = quickQuery.trim().toLowerCase();
+    if (!q) return [];
+    return allStudents
+      .filter((s) =>
+        (s.name || '').toLowerCase().includes(q) ||
+        (s.admissionNo || '').toLowerCase().includes(q) ||
+        (s.phone || '').toLowerCase().includes(q),
+      )
+      .slice(0, 6);
+  }, [allStudents, quickQuery]);
+
+  const handleInstall = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') setInstallPrompt(null);
+  };
+
+  const handleRefresh = async () => {
+    dispatch(setSyncing(true));
+    try {
+      const r = await fetch('/api/health', { cache: 'no-store' });
+      if (!r.ok) throw new Error();
+      if (pendingCount > 0) {
+        const { syncedCount, remainingCount } = await syncOfflineQueue(token);
+        dispatch(setPendingCount(remainingCount));
+        if (syncedCount > 0) dispatch(pushToast({ message: `Synced ${syncedCount} offline record(s).` }));
+      }
+      dispatch(smsApi.util.invalidateTags([
+        'Dashboard','Students','Academics','Attendance','StudentAttendance',
+        'Fees','Finance','Staff','Exams','Timetable','Events','Users','Settings',
+        'Records','Communication','Complaints',
+      ]));
+      dispatch(pushToast({ message: 'Data refreshed.' }));
+    } catch {
+      dispatch(pushToast({ type: 'error', message: 'Server unreachable. Working offline.' }));
+    } finally {
+      setTimeout(() => dispatch(setSyncing(false)), 350);
+    }
+  };
+
+  const initial = (user?.name || 'A').trim().charAt(0).toUpperCase();
+
+  return (
+    <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-5 flex items-center justify-between gap-3 sticky top-0 z-20 no-print">
+
+      {/* Left — hamburger + search */}
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        <button
+          onClick={onMenuClick}
+          className="lg:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors shrink-0"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+
+        {/* Search */}
+        <div className="relative w-full max-w-xs sm:max-w-sm">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={quickQuery}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+            onChange={(e) => setQuickQuery(e.target.value)}
+            placeholder="Search student name, ID..."
+            className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-primary-400 focus:ring-2 focus:ring-primary-100 transition-all"
+          />
+          {quickQuery && (
+            <button
+              type="button"
+              onClick={() => setQuickQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-600"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {/* Search dropdown */}
+          {searchFocused && quickQuery.trim() && (
+            <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50 animate-dropdown">
+              {matchedStudents.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onMouseDown={() => {
+                    setQuickQuery('');
+                    navigate(`/students?search=${encodeURIComponent(s.admissionNo || s.name)}`);
+                  }}
+                  className="w-full text-left px-4 py-2.5 hover:bg-primary-50 flex items-center justify-between border-b border-slate-100 last:border-0 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-7 h-7 rounded-full bg-primary-100 text-primary-700 font-bold text-[11px] flex items-center justify-center shrink-0 overflow-hidden border border-primary-200">
+                      {s.photoUrl
+                        ? <img src={s.photoUrl} alt={s.name} className="w-full h-full object-cover" />
+                        : (s.name || 'S').charAt(0).toUpperCase()
+                      }
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-900 truncate">{s.name}</div>
+                      <div className="text-[11px] text-slate-400">{s.className} · Sec {s.section}</div>
+                    </div>
+                  </div>
+                  <span className="font-mono text-[11px] text-primary-700 font-semibold ml-2 shrink-0">{s.admissionNo}</span>
+                </button>
+              ))}
+              {matchedStudents.length === 0 && (
+                <div className="px-4 py-4 text-xs text-slate-400 text-center">No student found.</div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Date — hidden on small screens */}
+        <div className="hidden lg:flex items-center gap-1.5 text-xs text-slate-400 shrink-0 pl-1">
+          <span className="font-medium text-slate-600">{formatPKDate(karachiToday())}</span>
+        </div>
+      </div>
+
+      {/* Right — actions */}
+      <div className="flex items-center gap-1.5 shrink-0">
+
+        {/* Online badge */}
+        <div className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border ${
+          isOnline
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-amber-50 text-amber-700 border-amber-200'
+        }`}>
+          {isOnline
+            ? <Wifi className="w-3 h-3" />
+            : <WifiOff className="w-3 h-3" />
+          }
+          <span>{isOnline ? 'Online' : 'Offline'}</span>
+        </div>
+
+        {/* Refresh */}
+        <button
+          onClick={handleRefresh}
+          disabled={isSyncing}
+          title="Refresh all data"
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-colors disabled:opacity-50 ${
+            pendingCount > 0
+              ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+          }`}
+        >
+          <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
+          <span className="hidden sm:inline">{pendingCount > 0 ? `Sync (${pendingCount})` : 'Refresh'}</span>
+        </button>
+
+        {/* Install app */}
+        {installPrompt && (
+          <button
+            onClick={handleInstall}
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-primary-600 hover:bg-primary-700 text-white border border-primary-700 transition-colors"
+          >
+            <Download className="w-3 h-3" /> Install
+          </button>
+        )}
+
+        {/* Notification bell */}
+        <div ref={notifRef} className="relative">
+          <button
+            onClick={() => { setNotifOpen((v) => !v); setProfileOpen(false); }}
+            className={`relative p-2 rounded-xl transition-colors ${
+              notifOpen ? 'bg-primary-50 text-primary-600' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'
+            }`}
+          >
+            <Bell className="w-4.5 h-4.5 w-[18px] h-[18px]" />
+            {visibleNotifications.length > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                {visibleNotifications.length > 9 ? '9+' : visibleNotifications.length}
+              </span>
+            )}
+          </button>
+
+          {notifOpen && (
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden z-50 animate-dropdown">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Bell className="w-4 h-4 text-primary-600" />
+                  Notifications
+                  {visibleNotifications.length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[10px] font-semibold">
+                      {visibleNotifications.length}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1">
+                  {visibleNotifications.length > 0 && (
+                    <button onClick={clearAllNotifs}
+                      className="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-500 hover:bg-rose-50 transition-colors">
+                      Clear all
+                    </button>
+                  )}
+                  <button onClick={() => setNotifOpen(false)}
+                    className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-50">
+                {visibleNotifications.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-slate-400">All caught up!</div>
+                ) : (
+                  visibleNotifications.slice(0, 8).map((a) => (
+                    <div key={a.id}
+                      onClick={() => { setNotifOpen(false); navigate(getModuleRoute(a.module)); }}
+                      className="group flex items-start gap-3 px-4 py-3 hover:bg-slate-50 cursor-pointer transition-colors"
+                    >
+                      <div className="w-7 h-7 rounded-full bg-primary-50 border border-primary-100 text-primary-600 font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
+                        {(a.userName || 'S').charAt(0).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-medium text-slate-800 leading-snug">{a.details}</div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          <span className="text-primary-600 font-semibold">{a.module}</span> · {a.userName}
+                        </div>
+                      </div>
+                      <button type="button"
+                        onClick={(e) => { e.stopPropagation(); dismissOne(a.id); }}
+                        className="p-1 rounded-full text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition-colors shrink-0">
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="px-4 py-2.5 border-t border-slate-100 flex justify-end">
+                <button onClick={() => { setNotifOpen(false); navigate('/records'); }}
+                  className="text-xs text-primary-600 font-semibold hover:underline">
+                  View full history →
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Profile */}
+        <div ref={profileRef} className="relative">
+          <button
+            onClick={() => { setProfileOpen((v) => !v); setNotifOpen(false); }}
+            className={`flex items-center gap-2 px-2 py-1.5 rounded-xl transition-all ${
+              profileOpen ? 'bg-slate-100' : 'hover:bg-slate-50'
+            }`}
+          >
+            <div className="w-8 h-8 rounded-xl bg-primary-600 text-white font-bold text-sm flex items-center justify-center shadow-sm">
+              {initial}
+            </div>
+            <div className="hidden sm:block text-left">
+              <div className="text-xs font-bold text-slate-800 leading-tight">{user?.name || 'Admin'}</div>
+              <div className="text-[10px] text-slate-400 uppercase tracking-wide font-medium leading-tight">{user?.role}</div>
+            </div>
+            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 hidden sm:block transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
+          </button>
+
+          {profileOpen && (
+            <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden z-50 animate-dropdown">
+              <div className="px-4 py-3 bg-slate-50 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-primary-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
+                    {initial}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 truncate">{user?.name}</div>
+                    <div className="text-[11px] text-slate-500 truncate">{user?.email}</div>
+                  </div>
+                </div>
+              </div>
+              <div className="py-1">
+                <button onClick={() => { setProfileOpen(false); onPasswordClick(); }}
+                  className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 transition-colors">
+                  <KeyRound className="w-3.5 h-3.5 text-slate-400" /> Change Password
+                </button>
+                <button onClick={() => { setProfileOpen(false); onLogout(); }}
+                  className="w-full text-left px-4 py-2.5 text-xs hover:bg-rose-50 flex items-center gap-2.5 text-rose-600 font-medium transition-colors">
+                  <LogOut className="w-3.5 h-3.5" /> Sign Out
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
