@@ -99,12 +99,21 @@ app.use('/api/auth/login', (req, res, next) => {
 });
 
 // ── Health & public school info ───────────────────────────────────────────────
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+  const [databaseConnected, storageConnected] = await Promise.all([
+    typeof db.checkConnection === 'function' ? db.checkConnection() : true,
+    fileStorage.checkConnection(),
+  ]);
+
   res.json({
     success: true,
     service: 'Pakistani School Management System v2',
     timezone: 'Asia/Karachi',
     timestamp: timestampKarachi(),
+    services: {
+      database: databaseConnected,
+      storage: storageConnected,
+    },
   });
 });
 

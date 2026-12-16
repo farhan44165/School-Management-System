@@ -4,7 +4,7 @@ import { getOfflineQueue } from '../services/offlineSync.js';
 const offlineSlice = createSlice({
   name: 'offline',
   initialState: {
-    isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    isOnline: false,
     pendingCount: typeof localStorage !== 'undefined' ? getOfflineQueue().length : 0,
     isSyncing: false,
   },

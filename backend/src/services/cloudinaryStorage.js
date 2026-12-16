@@ -182,6 +182,15 @@ export const cloudinaryStorage = {
   /** Satisfy the same ensureFolders() call made in app.js — no-op for Cloudinary. */
   ensureFolders() { /* Cloudinary folders are created on first upload */ },
 
+  async checkConnection() {
+    try {
+      await cloudinary.api.ping();
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
   /**
    * Upload a Buffer and return a descriptor compatible with the local driver.
    *

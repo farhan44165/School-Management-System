@@ -39,15 +39,38 @@ async function runAutoSync() {
   }
 }
 
-window.addEventListener('online', () => {
-  store.dispatch(setOnlineStatus(true));
-  runAutoSync();
+async function checkConnection() {
+  if (!navigator.onLine) {
+    store.dispatch(setOnlineStatus(false));
+    return false;
+  }
+
+  try {
+    const response = await fetch('/api/health', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Health check failed.');
+    const health = await response.json();
+    const connected = health.success === true &&
+      health.services?.database === true &&
+      health.services?.storage === true;
+    store.dispatch(setOnlineStatus(connected));
+    return connected;
+  } catch {
+    store.dispatch(setOnlineStatus(false));
+    return false;
+  }
+}
+
+window.addEventListener('online', async () => {
+  if (await checkConnection()) runAutoSync();
 });
 
 window.addEventListener('offline', () => {
   store.dispatch(setOnlineStatus(false));
   store.dispatch(pushToast({ type: 'error', message: 'You are offline. Changes will be saved locally and synced when reconnected.' }));
 });
+
+checkConnection();
+window.setInterval(checkConnection, 30_000);
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

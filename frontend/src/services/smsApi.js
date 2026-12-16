@@ -134,6 +134,7 @@ export const smsApi = createApi({
     saveExamMarks: b.mutation({ query: ({ id, entries }) => ({ url: `/examinations/${id}/marks`, method: 'POST', body: { entries } }), invalidatesTags: ['Exams'] }),
     unlockExamMarks: b.mutation({ query: ({ id, ...body }) => ({ url: `/examinations/${id}/unlock-marks`, method: 'POST', body }), invalidatesTags: ['Exams'] }),
     publishExam: b.mutation({ query: ({ id, published }) => ({ url: `/examinations/${id}/publish`, method: 'PATCH', body: { published } }), invalidatesTags: ['Exams'] }),
+    deleteExam: b.mutation({ query: (id) => ({ url: `/examinations/${id}`, method: 'DELETE' }), invalidatesTags: ['Exams'] }),
 
     getTimetable: b.query({ query: (params = {}) => ({ url: '/timetable', params }), providesTags: ['Timetable'] }),
     createTimetableSlot: b.mutation({ query: (body) => ({ url: '/timetable', method: 'POST', body }), invalidatesTags: ['Timetable'] }),
@@ -228,7 +229,7 @@ export const {
   useGetFeeStructuresQuery, useUpdateFeeStructureMutation, useGetFeeInvoicesQuery, useCreateFeeInvoiceMutation, useUpdateFeeInvoiceMutation, useDeleteFeeInvoiceMutation, useGenerateMonthlyInvoicesMutation, useGetFeePaymentsQuery, useCollectFeePaymentMutation, useRecordFeeRefundMutation,
   useGetFinanceSummaryQuery, useGetIncomesQuery, useCreateIncomeMutation, useGetExpensesQuery, useCreateExpenseMutation, useApproveExpenseMutation, useRejectExpenseMutation, useSaveBudgetMutation,
   useGetStaffQuery, useCreateStaffMutation, useUpdateStaffMutation, useGetLeavesQuery, useCreateLeaveMutation, useReviewLeaveMutation, useGetPayrollQuery, useGeneratePayrollMutation, useUpdatePayrollMutation, useBulkUpdatePayrollStatusMutation,
-  useGetExamsQuery, useCreateExamMutation, useUpdateExamMutation, useGetExamResultsQuery, useSaveExamMarksMutation, useUnlockExamMarksMutation, usePublishExamMutation,
+  useGetExamsQuery, useCreateExamMutation, useUpdateExamMutation, useGetExamResultsQuery, useSaveExamMarksMutation, useUnlockExamMarksMutation, usePublishExamMutation, useDeleteExamMutation,
   useGetTimetableQuery, useCreateTimetableSlotMutation, useDeleteTimetableSlotMutation, useSaveTimetableConfigMutation,
   useGetEventsQuery, useCreateEventMutation, useUpdateEventMutation, useDeleteEventMutation,
   useGetRecordsQuery, useRestoreArchivedStudentMutation, usePermanentDeleteArchivedStudentMutation, useRestoreArchivedUserMutation, usePermanentDeleteArchivedUserMutation, useClearHistoryMutation, useGetDocumentLogsQuery, useLogDocumentMutation,

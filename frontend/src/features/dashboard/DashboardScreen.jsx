@@ -9,7 +9,7 @@ import {
 import { useGetDashboardQuery, useGetSettingsQuery } from '../../services/smsApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { DashboardSkeleton } from '../../components/ui/Skeleton.jsx';
-import { formatPKDate, formatPKR } from '../../utils/pkHelpers.js';
+import { formatPKDateFriendly, formatPKR } from '../../utils/pkHelpers.js';
 import TeacherDashboardView from './TeacherDashboardView.jsx';
 
 // ── Widget registry (key → label) ────────────────────────────────────────────
@@ -225,7 +225,7 @@ export default function DashboardScreen() {
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
             <span className="whitespace-nowrap">Session: {activeSessionName}</span>
             <span className="text-white/30">|</span>
-            <span className="whitespace-nowrap">{formatPKDate(today)}</span>
+            <span className="whitespace-nowrap">{formatPKDateFriendly(today)}</span>
           </div>
 
           {/* Quick action buttons */}

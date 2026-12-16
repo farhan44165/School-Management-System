@@ -198,6 +198,10 @@ export const fileStorage = {
     return driver.ensureFolders();
   },
 
+  checkConnection() {
+    return useCloudinary ? driver.checkConnection() : Promise.resolve(true);
+  },
+
   /**
    * Save a file buffer and return a descriptor.
    * Returns a Promise for Cloudinary, a plain value for local.

@@ -817,6 +817,15 @@ export class SupabaseDatabase {
     return this._ready;
   }
 
+  async checkConnection() {
+    try {
+      const { error } = await supabase.from('meta').select('id').limit(1);
+      return !error;
+    } catch {
+      return false;
+    }
+  }
+
   read() {
     if (!this.state) throw new Error('Database not ready yet.');
     return this.state;

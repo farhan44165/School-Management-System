@@ -11,6 +11,35 @@ export function formatPKDate(iso) {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : iso;
 }
 
+export function formatPKDateFriendly(iso) {
+  if (!iso) return '-';
+  const value = String(iso);
+  const ymd = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const dmy = value.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  const parts = ymd
+    ? [Number(ymd[1]), Number(ymd[2]), Number(ymd[3])]
+    : dmy
+      ? [Number(dmy[3]), Number(dmy[2]), Number(dmy[1])]
+      : null;
+  if (!parts) return value;
+
+  const [year, month, day] = parts;
+  const date = new Date(Date.UTC(year, month - 1, day, 12));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) return value;
+
+  return new Intl.DateTimeFormat('en-PK', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
 export function karachiToday() {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Karachi',

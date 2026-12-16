@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  Bell, ChevronDown, Download, KeyRound, LogOut, Menu, RefreshCw,
-  Search, Trash2, Wifi, WifiOff, X, User,
+  Bell, CalendarDays, ChevronDown, Download, KeyRound, LogOut, Menu, RefreshCw,
+  Search, Wifi, WifiOff, X,
 } from 'lucide-react';
-import { setPendingCount, setSyncing } from '../../app/offlineSlice.js';
+import { setOnlineStatus, setPendingCount, setSyncing } from '../../app/offlineSlice.js';
 import { syncOfflineQueue } from '../../services/offlineSync.js';
 import { smsApi, useGetStudentsQuery } from '../../services/smsApi.js';
 import { pushToast } from '../ui/toastSlice.js';
-import { formatPKDate, karachiToday } from '../../utils/pkHelpers.js';
+import { formatPKDateFriendly, karachiToday } from '../../utils/pkHelpers.js';
 
 const DISMISSED_KEY = 'pk_sms_dismissed_notifs';
 
@@ -119,6 +119,16 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
     try {
       const r = await fetch('/api/health', { cache: 'no-store' });
       if (!r.ok) throw new Error();
+      const health = await r.json();
+      const servicesConnected = health.success === true &&
+        health.services?.database === true &&
+        health.services?.storage === true;
+      dispatch(setOnlineStatus(servicesConnected));
+      if (!servicesConnected) {
+        dispatch(pushToast({ type: 'error', message: 'Database or file storage is unavailable.' }));
+        return;
+      }
+
       if (pendingCount > 0) {
         const { syncedCount, remainingCount } = await syncOfflineQueue(token);
         dispatch(setPendingCount(remainingCount));
@@ -131,6 +141,7 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
       ]));
       dispatch(pushToast({ message: 'Data refreshed.' }));
     } catch {
+      dispatch(setOnlineStatus(false));
       dispatch(pushToast({ type: 'error', message: 'Server unreachable. Working offline.' }));
     } finally {
       setTimeout(() => dispatch(setSyncing(false)), 350);
@@ -209,8 +220,9 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
         </div>
 
         {/* Date — hidden on small screens */}
-        <div className="hidden lg:flex items-center gap-1.5 text-xs text-slate-400 shrink-0 pl-1">
-          <span className="font-medium text-slate-600">{formatPKDate(karachiToday())}</span>
+        <div className="hidden lg:flex items-center gap-2 shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+          <CalendarDays className="w-4 h-4 text-primary-600" />
+          <span className="text-xs font-semibold text-slate-700">{formatPKDateFriendly(karachiToday())}</span>
         </div>
       </div>
 
@@ -218,31 +230,35 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
       <div className="flex items-center gap-1.5 shrink-0">
 
         {/* Online badge */}
-        <div className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border ${
+        <div
+          role="status"
+          aria-label={isOnline ? 'Online' : 'Offline'}
+          title={isOnline ? 'Online' : 'Offline'}
+          className={`hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
           isOnline
-            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-            : 'bg-amber-50 text-amber-700 border-amber-200'
-        }`}>
+            ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+            : 'bg-rose-50 text-rose-600 border-rose-200'
+        }`}
+        >
           {isOnline
-            ? <Wifi className="w-3 h-3" />
-            : <WifiOff className="w-3 h-3" />
+            ? <Wifi className="w-4 h-4" />
+            : <WifiOff className="w-4 h-4" />
           }
-          <span>{isOnline ? 'Online' : 'Offline'}</span>
         </div>
 
         {/* Refresh */}
         <button
           onClick={handleRefresh}
           disabled={isSyncing}
-          title="Refresh all data"
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-colors disabled:opacity-50 ${
+          title={pendingCount > 0 ? `Sync ${pendingCount} pending changes` : 'Refresh all data'}
+          aria-label={pendingCount > 0 ? `Sync ${pendingCount} pending changes` : 'Refresh all data'}
+          className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
             pendingCount > 0
               ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
               : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
           }`}
         >
-          <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">{pendingCount > 0 ? `Sync (${pendingCount})` : 'Refresh'}</span>
+          <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
         </button>
 
         {/* Install app */}

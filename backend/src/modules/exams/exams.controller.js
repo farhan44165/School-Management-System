@@ -447,3 +447,20 @@ export async function togglePublish(req, res, next) {
     next(err);
   }
 }
+
+export async function deleteExam(req, res, next) {
+  try {
+    await db.commit((draft) => {
+      const idx = draft.examinations.findIndex((e) => e.id === req.params.id);
+      if (idx === -1) throw Object.assign(new Error('Exam not found.'), { statusCode: 404 });
+      const ex = draft.examinations[idx];
+      const hasMarks = (draft.examResults || []).some((r) => r.examId === ex.id);
+      if (hasMarks) throw Object.assign(new Error(`Cannot delete "${ex.title}" — marks have already been entered. Unpublish it instead.`), { statusCode: 409 });
+      draft.examinations.splice(idx, 1);
+      db.appendAudit(draft, { user: req.user, action: 'EXAM_DELETED', module: 'Examinations', details: `Deleted exam ${ex.title}.` });
+    });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
