@@ -8,7 +8,7 @@ import { useAuth } from '../../hooks/useAuth.js';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import { TableSkeleton } from '../../components/ui/Skeleton.jsx';
-import { compressImageFile, formatCNICInput, formatPakPhoneInput, formatPKDate, formatPKR, karachiToday } from '../../utils/pkHelpers.js';
+import { compressImageFile, formatCNICInput, formatPakPhoneInput, formatPKDate, formatPKR, karachiToday, matchesSearch } from '../../utils/pkHelpers.js';
 
 const DOC_TYPES = [
   { id: 'idcard', label: 'Student ID Card' },
@@ -54,14 +54,7 @@ export default function DocumentsScreen() {
     if (classId) list = list.filter((s) => s.classId === classId);
     if (section) list = list.filter((s) => s.section === section);
     if (search.trim()) {
-      const q = search.toLowerCase().trim();
-      list = list.filter(
-        (s) =>
-          (s.name || '').toLowerCase().includes(q) ||
-          (s.admissionNo || '').toLowerCase().includes(q) ||
-          (s.phone || '').toLowerCase().includes(q) ||
-          (s.fatherName || '').toLowerCase().includes(q)
-      );
+      list = list.filter((s) => matchesSearch(search, s.name, s.admissionNo, s.phone, s.fatherName));
     }
     return list;
   }, [allStudents, classId, section, search]);

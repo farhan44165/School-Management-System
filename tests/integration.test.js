@@ -888,6 +888,33 @@ async function main() {
     assert.equal(badRefund.status, 400);
   });
 
+  await check('Student search matches combined student name and father name across fields', async () => {
+    const created = await call('POST', '/students', {
+      name: 'Suleman',
+      fatherName: 'Bhai',
+      classId: 'cls_1',
+      section: 'A',
+      phone: '+92 300 7711223',
+      address: 'Lahore',
+      gender: 'Male',
+      admissionDate: '2026-04-01',
+    }, staffTok);
+    assert.equal(created.status, 201);
+    const stdId = created.data.data.id;
+
+    const combined = await call('GET', '/students?search=suleman%20bhai', null, staffTok);
+    assert.equal(combined.status, 200);
+    assert.ok(combined.data.data.some((s) => s.id === stdId));
+
+    const reversed = await call('GET', '/students?search=bhai%20suleman', null, staffTok);
+    assert.equal(reversed.status, 200);
+    assert.ok(reversed.data.data.some((s) => s.id === stdId));
+
+    const mismatch = await call('GET', '/students?search=suleman%20nomatchxyz', null, staffTok);
+    assert.equal(mismatch.status, 200);
+    assert.equal(mismatch.data.data.some((s) => s.id === stdId), false);
+  });
+
   console.log(`\nAll ${passed} integration tests passed!\n`);
 }
 

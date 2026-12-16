@@ -21,11 +21,22 @@ function sbErr(label, error) {
 }
 
 async function fetchAll(table, select = '*', order = null) {
-  let q = supabase.from(table).select(select);
-  if (order) q = q.order(order.col, { ascending: order.asc });
-  const { data, error } = await q;
-  if (error) sbErr(table, error);
-  return data || [];
+  const PAGE_SIZE = 1000;
+  const rows = [];
+  let from = 0;
+  while (true) {
+    let q = supabase.from(table).select(select);
+    if (order) q = q.order(order.col, { ascending: order.asc });
+    else q = q.order('id', { ascending: true });
+    q = q.range(from, from + PAGE_SIZE - 1);
+    const { data, error } = await q;
+    if (error) sbErr(table, error);
+    if (!data || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+  }
+  return rows;
 }
 
 // ─── Boot: hydrate full state from Supabase ───────────────────────────────────
@@ -458,11 +469,15 @@ async function persistSettings(s) {
   if (error) console.error('[supabaseDb] persist settings:', error.message);
 }
 
-// Generic upsert
+// Generic upsert (batched in chunks of 500 so large updates never hit payload limits)
 async function up(table, rows) {
   if (!rows || rows.length === 0) return;
-  const { error } = await supabase.from(table).upsert(rows, { onConflict: 'id' });
-  if (error) console.error(`[supabaseDb] upsert ${table}:`, error.message);
+  const CHUNK = 500;
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const slice = rows.slice(i, i + CHUNK);
+    const { error } = await supabase.from(table).upsert(slice, { onConflict: 'id' });
+    if (error) console.error(`[supabaseDb] upsert ${table}:`, error.message);
+  }
 }
 
 // Generic delete

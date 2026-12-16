@@ -13,7 +13,7 @@ import PageHeader from '../../components/ui/PageHeader.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import SearchInput from '../../components/ui/SearchInput.jsx';
-import { formatPKDate, formatPKR, karachiMonth, PAY_METHODS } from '../../utils/pkHelpers.js';
+import { formatPKDate, formatPKR, karachiMonth, matchesSearch, PAY_METHODS } from '../../utils/pkHelpers.js';
 
 const EMPTY = []; // stable reference so effects/memos don't re-run every render
 
@@ -72,13 +72,7 @@ export default function FeesScreen() {
     let list = students.filter((s) => s.classId === challanClassId);
     if (challanSection) list = list.filter((s) => s.section === challanSection);
     if (challanSearch.trim()) {
-      const q = challanSearch.toLowerCase().trim();
-      list = list.filter(
-        (s) =>
-          (s.name || '').toLowerCase().includes(q) ||
-          (s.admissionNo || '').toLowerCase().includes(q) ||
-          (s.phone || '').toLowerCase().includes(q)
-      );
+      list = list.filter((s) => matchesSearch(challanSearch, s.name, s.fatherName, s.admissionNo, s.phone));
     }
     return list;
   }, [students, challanClassId, challanSection, challanSearch]);

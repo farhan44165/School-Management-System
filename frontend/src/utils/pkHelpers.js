@@ -4,6 +4,13 @@ export function formatPKR(val) {
   return num < 0 ? `-Rs. ${abs}` : `Rs. ${abs}`;
 }
 
+export function matchesSearch(query, ...fields) {
+  const tokens = String(query || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const haystack = fields.map((f) => String(f ?? '')).join(' ').toLowerCase();
+  return tokens.every((t) => haystack.includes(t));
+}
+
 export function formatPKDate(iso) {
   if (!iso) return '-';
   if (/^\d{2}-\d{2}-\d{4}$/.test(iso)) return iso;

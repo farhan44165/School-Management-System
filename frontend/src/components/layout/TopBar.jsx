@@ -2,16 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  Bell, CalendarDays, ChevronDown, Download, KeyRound, LogOut, Menu, RefreshCw,
+  Bell, CalendarDays, Check, CheckCheck, ChevronDown, Download, KeyRound, LogOut, Menu, RefreshCw,
   Search, Wifi, WifiOff, X,
 } from 'lucide-react';
 import { setOnlineStatus, setPendingCount, setSyncing } from '../../app/offlineSlice.js';
 import { syncOfflineQueue } from '../../services/offlineSync.js';
 import { smsApi, useGetStudentsQuery } from '../../services/smsApi.js';
 import { pushToast } from '../ui/toastSlice.js';
-import { formatPKDateFriendly, karachiToday } from '../../utils/pkHelpers.js';
+import { formatPKDateFriendly, karachiToday, matchesSearch } from '../../utils/pkHelpers.js';
 
 const DISMISSED_KEY = 'pk_sms_dismissed_notifs';
+const READ_KEY = 'pk_sms_read_notifs';
 
 function getModuleRoute(moduleName = '') {
   const m = String(moduleName).toLowerCase();
@@ -48,6 +49,10 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
     try { return JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]'); }
     catch { return []; }
   });
+  const [readIds, setReadIds] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(READ_KEY) || '[]'); }
+    catch { return []; }
+  });
 
   const notifRef   = useRef(null);
   const profileRef = useRef(null);
@@ -71,6 +76,29 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
     () => recentActivities.filter((a) => !dismissedIds.includes(a.id)),
     [recentActivities, dismissedIds],
   );
+
+  const unreadNotifications = useMemo(
+    () => visibleNotifications.filter((a) => !readIds.includes(a.id)),
+    [visibleNotifications, readIds],
+  );
+
+  const markOneAsRead = (id) => {
+    setReadIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id].slice(-200);
+      localStorage.setItem(READ_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const markAllAsRead = () => {
+    const ids = visibleNotifications.map((a) => a.id);
+    setReadIds((prev) => {
+      const next = Array.from(new Set([...prev, ...ids])).slice(-200);
+      localStorage.setItem(READ_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
 
   const dismissOne = (id) => {
     setDismissedIds((prev) => {
@@ -96,14 +124,9 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
   const allStudents = stdRes?.data || EMPTY;
 
   const matchedStudents = useMemo(() => {
-    const q = quickQuery.trim().toLowerCase();
-    if (!q) return [];
+    if (!quickQuery.trim()) return [];
     return allStudents
-      .filter((s) =>
-        (s.name || '').toLowerCase().includes(q) ||
-        (s.admissionNo || '').toLowerCase().includes(q) ||
-        (s.phone || '').toLowerCase().includes(q),
-      )
+      .filter((s) => matchesSearch(quickQuery, s.name, s.fatherName, s.admissionNo, s.phone))
       .slice(0, 6);
   }, [allStudents, quickQuery]);
 
@@ -280,9 +303,9 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
             }`}
           >
             <Bell className="w-4.5 h-4.5 w-[18px] h-[18px]" />
-            {visibleNotifications.length > 0 && (
+            {unreadNotifications.length > 0 && (
               <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
-                {visibleNotifications.length > 9 ? '9+' : visibleNotifications.length}
+                {unreadNotifications.length > 9 ? '9+' : unreadNotifications.length}
               </span>
             )}
           </button>
@@ -293,18 +316,30 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
                 <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
                   <Bell className="w-4 h-4 text-primary-600" />
                   Notifications
-                  {visibleNotifications.length > 0 && (
+                  {unreadNotifications.length > 0 && (
                     <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[10px] font-semibold">
-                      {visibleNotifications.length}
+                      {unreadNotifications.length} unread
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-1">
                   {visibleNotifications.length > 0 && (
-                    <button onClick={clearAllNotifs}
-                      className="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-500 hover:bg-rose-50 transition-colors">
-                      Clear all
-                    </button>
+                    <>
+                      {unreadNotifications.length > 0 && (
+                        <button 
+                          onClick={markAllAsRead}
+                          title="Mark all as read"
+                          className="px-2 py-1 rounded-lg text-[11px] font-semibold text-primary-600 hover:bg-primary-50 transition-colors">
+                          Mark all read
+                        </button>
+                      )}
+                      <button 
+                        onClick={clearAllNotifs}
+                        title="Clear all notifications"
+                        className="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-500 hover:bg-rose-50 transition-colors">
+                        Clear all
+                      </button>
+                    </>
                   )}
                   <button onClick={() => setNotifOpen(false)}
                     className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors">
@@ -317,27 +352,62 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
                 {visibleNotifications.length === 0 ? (
                   <div className="py-10 text-center text-xs text-slate-400">All caught up!</div>
                 ) : (
-                  visibleNotifications.slice(0, 8).map((a) => (
-                    <div key={a.id}
-                      onClick={() => { setNotifOpen(false); navigate(getModuleRoute(a.module)); }}
-                      className="group flex items-start gap-3 px-4 py-3 hover:bg-slate-50 cursor-pointer transition-colors"
-                    >
-                      <div className="w-7 h-7 rounded-full bg-primary-50 border border-primary-100 text-primary-600 font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
-                        {(a.userName || 'S').charAt(0).toUpperCase()}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs font-medium text-slate-800 leading-snug">{a.details}</div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
-                          <span className="text-primary-600 font-semibold">{a.module}</span> · {a.userName}
+                  visibleNotifications.slice(0, 8).map((a) => {
+                    const isRead = readIds.includes(a.id);
+                    return (
+                      <div key={a.id}
+                        onClick={() => { markOneAsRead(a.id); setNotifOpen(false); navigate(getModuleRoute(a.module)); }}
+                        className={`group flex items-start gap-3 px-4 py-3 hover:bg-slate-50 cursor-pointer transition-colors ${
+                          !isRead ? 'bg-primary-50/30' : ''
+                        }`}
+                      >
+                        <div className={`w-7 h-7 rounded-full border font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5 ${
+                          !isRead 
+                            ? 'bg-primary-100 border-primary-200 text-primary-700' 
+                            : 'bg-slate-100 border-slate-200 text-slate-500'
+                        }`}>
+                          {(a.userName || 'S').charAt(0).toUpperCase()}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className={`text-xs leading-snug ${!isRead ? 'font-semibold text-slate-900' : 'font-medium text-slate-700'}`}>
+                            {a.details}
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
+                            <span className={!isRead ? 'text-primary-600 font-semibold' : 'text-primary-600'}>{a.module}</span> 
+                            <span className="text-slate-300">·</span> 
+                            {a.userName}
+                            {!isRead && (
+                              <>
+                                <span className="text-slate-300">·</span>
+                                <span className="inline-flex items-center gap-0.5 text-primary-600 font-semibold">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-primary-500"></span>
+                                  New
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-col gap-1 shrink-0">
+                          {!isRead && (
+                            <button 
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); markOneAsRead(a.id); }}
+                              title="Mark as read"
+                              className="p-1 rounded-full text-primary-500 hover:text-primary-700 hover:bg-primary-100 transition-colors">
+                              <CheckCheck className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button 
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); dismissOne(a.id); }}
+                            title="Dismiss"
+                            className="p-1 rounded-full text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition-colors">
+                            <X className="w-3 h-3" />
+                          </button>
                         </div>
                       </div>
-                      <button type="button"
-                        onClick={(e) => { e.stopPropagation(); dismissOne(a.id); }}
-                        className="p-1 rounded-full text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition-colors shrink-0">
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 

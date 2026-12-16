@@ -31,3 +31,10 @@ export function nonNegativeAmount(v) {
 export function validISODate(v) {
   return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 }
+
+export function matchesSearch(query, ...fields) {
+  const tokens = String(query || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const haystack = fields.map((f) => String(f ?? '')).join(' ').toLowerCase();
+  return tokens.every((t) => haystack.includes(t));
+}

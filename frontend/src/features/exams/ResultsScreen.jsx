@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
-import { AlertCircle, Award, CheckCircle, ClipboardList, Clock, Edit, Eye, Lock, Printer, Save, Search, Trash2, Unlock, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Award, CheckCircle, ClipboardList, Clock, Edit, Eye, Lock, Printer, Save, Search, Trash2, Unlock, X } from 'lucide-react';
 import {
   useGetExamsQuery, useGetExamResultsQuery, useSaveExamMarksMutation, useUnlockExamMarksMutation,
   usePublishExamMutation, useGetSettingsQuery, useGetSessionsQuery, useGetClassesQuery, useGetResultCardsQuery, useSaveResultCardMutation, useDeleteResultCardMutation,
@@ -11,6 +11,7 @@ import { pushToast } from '../../components/ui/toastSlice.js';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import Modal from '../../components/ui/Modal.jsx';
+import SearchInput from '../../components/ui/SearchInput.jsx';
 import { TableSkeleton } from '../../components/ui/Skeleton.jsx';
 import { formatPKDate } from '../../utils/pkHelpers.js';
 
@@ -18,11 +19,12 @@ const EMPTY = []; // stable reference so effects/memos don't re-run every render
 
 export default function ResultsScreen() {
   const dispatch = useDispatch();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { isAdmin, isPrincipal, isPrincipalOrAdmin, isTeacher, isOfficeStaff } = useAuth();
 
   const [sessionFilter, setSessionFilter] = useState('');
-  const [classFilter, setClassFilter] = useState('');
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [classSearch, setClassSearch] = useState('');
   const [examId, setExamId] = useState(searchParams.get('examId') || '');
   const [sectionFilter, setSectionFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -44,20 +46,71 @@ export default function ResultsScreen() {
   }, []);
 
   const { data: sessRes } = useGetSessionsQuery();
-  const { data: clsRes } = useGetClassesQuery();
-  const { data: exRes, isLoading: loadingExams } = useGetExamsQuery({ sessionId: sessionFilter, classId: classFilter });
-  const exams = exRes?.data || EMPTY;
+  const { data: clsRes, isLoading: loadingClasses } = useGetClassesQuery();
+  const { data: exRes, isLoading: loadingExams } = useGetExamsQuery({ sessionId: sessionFilter });
+  const classes = clsRes?.data || EMPTY;
+  const allExams = exRes?.data || EMPTY;
+  const selectedClassObj = classes.find((c) => c.id === selectedClassId) || null;
+
+  const classExams = useMemo(
+    () => (selectedClassId ? allExams.filter((e) => e.classId === selectedClassId) : EMPTY),
+    [allExams, selectedClassId]
+  );
+
+  const paramExamId = searchParams.get('examId') || '';
+  useEffect(() => {
+    if (!paramExamId) return;
+    const found = allExams.find((e) => e.id === paramExamId);
+    if (found) {
+      setSelectedClassId(found.classId);
+      setExamId(found.id);
+    }
+  }, [paramExamId, allExams]);
 
   useEffect(() => {
-    const paramId = searchParams.get('examId');
-    if (paramId && exams.some((e) => e.id === paramId)) {
-      setExamId(paramId);
-    } else if (exams.length > 0 && !exams.some((e) => e.id === examId)) {
-      setExamId(exams[0].id);
-    } else if (exams.length === 0) {
+    if (!selectedClassId) {
+      if (examId && !paramExamId) setExamId('');
+      return;
+    }
+    if (classExams.length > 0 && !classExams.some((e) => e.id === examId)) {
+      setExamId(classExams[0].id);
+    } else if (classExams.length === 0) {
       setExamId('');
     }
-  }, [exams, examId, searchParams]);
+  }, [selectedClassId, classExams, examId, paramExamId]);
+
+  const filteredClasses = useMemo(() => {
+    const q = classSearch.toLowerCase().trim();
+    if (!q) return classes;
+    return classes.filter((c) =>
+      (c.name || '').toLowerCase().includes(q) ||
+      (c.sections || []).some((s) => s.toLowerCase().includes(q))
+    );
+  }, [classes, classSearch]);
+
+  const examStatsByClass = useMemo(() => {
+    const map = {};
+    for (const ex of allExams) {
+      if (!map[ex.classId]) map[ex.classId] = { total: 0, published: 0 };
+      map[ex.classId].total += 1;
+      if (ex.published) map[ex.classId].published += 1;
+    }
+    return map;
+  }, [allExams]);
+
+  const openClassResults = (cid) => {
+    setSelectedClassId(cid);
+    setSectionFilter('');
+    setSearch('');
+  };
+
+  const handleBackToClasses = () => {
+    setSelectedClassId('');
+    setExamId('');
+    setSectionFilter('');
+    setSearch('');
+    if (paramExamId) setSearchParams({}, { replace: true });
+  };
 
   const { data: setRes } = useGetSettingsQuery();
   const { data: resData, isLoading: loadingResults } = useGetExamResultsQuery(examId, { skip: !examId });
@@ -68,6 +121,10 @@ export default function ResultsScreen() {
   const [saveResultCard, { isLoading: savingCardRecord }] = useSaveResultCardMutation();
   const [deleteResultCard, { isLoading: deletingCardRecord }] = useDeleteResultCardMutation();
   const savedResultCards = savedCardsRes?.data || EMPTY;
+  const visibleSavedCards = useMemo(
+    () => (selectedClassId ? savedResultCards.filter((sc) => sc.classId === selectedClassId) : savedResultCards),
+    [savedResultCards, selectedClassId]
+  );
 
   const persistCardToSystem = async (c) => {
     if (!c) return;
@@ -302,106 +359,222 @@ export default function ResultsScreen() {
       <PageHeader
         title={isTeacher ? 'Subject Marks Upload' : 'Results & Report Cards (DMC)'}
         subtitle={
-          isTeacher
-            ? 'Upload exam marks for your assigned subjects. Edits are allowed for 1 hour (60 minutes) after submission, with a live countdown.'
-            : 'Review subject-wise uploads, unlock expired teacher windows, and print consolidated student DMCs'
+          selectedClassObj
+            ? `${selectedClassObj.name} — ${isTeacher ? 'Upload exam marks for your assigned subjects' : 'Review subject-wise uploads, unlock expired teacher windows, and print DMCs'}`
+            : 'Select a class to enter exam marks, publish results, and print report cards'
         }
         actions={
-          <button onClick={() => window.print()} className="px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5">
-            <Printer className="w-4 h-4" /> Print Result Sheet
-          </button>
+          selectedClassId ? (
+            <button onClick={() => window.print()} className="px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5">
+              <Printer className="w-4 h-4" /> Print Result Sheet
+            </button>
+          ) : null
         }
       />
 
-      {detail && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5 text-xs no-print">
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-slate-500">Students Appeared</div>
-            <div className="text-xl font-bold text-slate-900 mt-1">{filteredResults.length}</div>
+      {!selectedClassId ? (
+        /* ── Master List: All Classes ─────────────────────────────────────── */
+        <>
+          <div className="bg-white border border-slate-200 rounded-xl p-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs no-print">
+            <SearchInput
+              className="sm:col-span-2"
+              placeholder="Search class name or section..."
+              value={classSearch}
+              onChange={setClassSearch}
+            />
+            <select value={sessionFilter} onChange={(e) => setSessionFilter(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-lg bg-white">
+              <option value="">All Sessions</option>
+              {(sessRes?.data || []).map((s) => <option key={s.id} value={s.id}>Session {s.name}</option>)}
+            </select>
           </div>
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-slate-500">Class Pass Rate</div>
-            <div className="text-xl font-bold text-emerald-700 mt-1">{passRate}%</div>
-          </div>
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-slate-500">Highest Percentage</div>
-            <div className="text-xl font-bold text-primary-700 mt-1">{topScore}%</div>
-          </div>
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-slate-500">Result Status</div>
-            <div className="mt-1.5 flex items-center gap-2">
-              <Badge label={detail.published ? 'Published' : 'Draft'} />
-              {hasAnyLockedMarks && <span className="text-[11px] font-semibold text-amber-700">1h Lock Active</span>}
-            </div>
-          </div>
-        </div>
-      )}
 
-      {/* Session, Class, Exam, Section & Student Search Filters */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-5 space-y-3 text-xs no-print">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-          <select value={sessionFilter} onChange={(e) => setSessionFilter(e.target.value)} className="px-3 py-2 border rounded-lg bg-white">
-            <option value="">All Sessions</option>
-            {(sessRes?.data || []).map((s) => <option key={s.id} value={s.id}>Session {s.name}</option>)}
-          </select>
-          <select value={classFilter} onChange={(e) => { setClassFilter(e.target.value); setSectionFilter(''); }} className="px-3 py-2 border rounded-lg bg-white">
-            <option value="">All Classes</option>
-            {(clsRes?.data || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          <select value={examId} onChange={(e) => { setExamId(e.target.value); setSectionFilter(''); }} className="px-3 py-2 border rounded-lg font-semibold bg-white">
-            {exams.length === 0 && <option value="">No Matching Exams</option>}
-            {exams.map((e) => <option key={e.id} value={e.id}>{e.title} — {e.className}</option>)}
-          </select>
-          <select value={sectionFilter} onChange={(e) => setSectionFilter(e.target.value)} className="px-3 py-2 border rounded-lg bg-white">
-            <option value="">All Sections</option>
-            {sections.map((sec) => <option key={sec} value={sec}>Section {sec}</option>)}
-          </select>
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-            <input type="text" placeholder="Search student or Adm No..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-8 pr-8 py-2 border rounded-lg" />
-            {search && (<button type="button" onClick={() => setSearch('')} title="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X className="w-3.5 h-3.5" /></button>)}
-          </div>
-        </div>
-
-        {detail && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            <div className="text-[11px] text-slate-500">
-              {isTeacher && (
-                <span>Only your assigned subjects are shown. Marks lock automatically 1 hour after first submission (afterwards Admin, Principal, or Office Staff can edit).</span>
-              )}
+          {loadingClasses || loadingExams ? (
+            <TableSkeleton rows={8} cols={5} />
+          ) : (
+            <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+              <div className="overflow-x-auto thin-scroll">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase whitespace-nowrap">
+                      <th className="py-3 px-4">Class Name</th>
+                      <th className="py-3 px-4">Sections</th>
+                      <th className="py-3 px-4 text-center">Total Students</th>
+                      <th className="py-3 px-4 text-center">Published Exams</th>
+                      <th className="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredClasses.map((cls) => {
+                      const stats = examStatsByClass[cls.id] || { total: 0, published: 0 };
+                      return (
+                        <tr
+                          key={cls.id}
+                          onClick={() => openClassResults(cls.id)}
+                          className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
+                        >
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); openClassResults(cls.id); }}
+                              className="font-semibold text-slate-900 group-hover:text-primary-700 group-hover:underline text-left"
+                            >
+                              {cls.name}
+                            </button>
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <div className="flex flex-wrap gap-1.5">
+                              {(cls.sections || ['A']).map((sec) => (
+                                <span key={sec} className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium text-[11px]">
+                                  Sec {sec}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-center font-semibold text-slate-800 whitespace-nowrap">
+                            {cls.studentCount ?? 0}
+                          </td>
+                          <td className="py-3 px-4 text-center whitespace-nowrap">
+                            {stats.published > 0 ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px]">
+                                {stats.published} Published
+                                {stats.total > stats.published && (
+                                  <span className="text-slate-500 font-normal">/ {stats.total} Total</span>
+                                )}
+                              </span>
+                            ) : stats.total > 0 ? (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold text-[11px]">
+                                0 Published ({stats.total} Draft)
+                              </span>
+                            ) : (
+                              <span className="text-slate-400">0 Published</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 text-primary-700 font-semibold group-hover:underline">
+                              Open Results <ArrowRight className="w-3.5 h-3.5" />
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredClasses.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-slate-400">
+                          No classes match your search.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {isPrincipalOrAdmin && hasAnyLockedMarks && (
+          )}
+        </>
+      ) : (
+        /* ── Class Detail View: Marks Entry & DMCs ────────────────────────── */
+        <>
+          {detail && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5 text-xs no-print">
+              <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <div className="text-slate-500">Students Appeared</div>
+                <div className="text-xl font-bold text-slate-900 mt-1">{filteredResults.length}</div>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <div className="text-slate-500">Class Pass Rate</div>
+                <div className="text-xl font-bold text-emerald-700 mt-1">{passRate}%</div>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <div className="text-slate-500">Highest Percentage</div>
+                <div className="text-xl font-bold text-primary-700 mt-1">{topScore}%</div>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <div className="text-slate-500">Result Status</div>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <Badge label={detail.published ? 'Published' : 'Draft'} />
+                  {hasAnyLockedMarks && <span className="text-[11px] font-semibold text-amber-700">1h Lock Active</span>}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Back to Classes + Session, Exam Term, Section & Student Search Filters */}
+          <div className="bg-white border border-slate-200 rounded-xl p-4 mb-5 space-y-3 text-xs no-print">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-3">
                 <button
-                  onClick={handleUnlockClick}
-                  disabled={unlocking}
-                  className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg inline-flex items-center gap-1.5"
+                  type="button"
+                  onClick={handleBackToClasses}
+                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors"
                 >
-                  <Unlock className="w-3.5 h-3.5" /> {unlocking ? 'Unlocking...' : 'Unlock Marks (1h)'}
+                  <ArrowLeft className="w-3.5 h-3.5" /> Back to Classes
                 </button>
-              )}
-              {canSaveAnyMarks && (
-                <button
-                  disabled={saving}
-                  onClick={handleSaveGridMarks}
-                  className="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg inline-flex items-center gap-1.5"
-                >
-                  <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save Marks'}
-                </button>
-              )}
-              {isPrincipalOrAdmin && (
-                <button onClick={() => publishExam({ id: detail.id, published: !detail.published })} className="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-lg inline-flex items-center gap-1">
-                  <CheckCircle className="w-3.5 h-3.5" /> {detail.published ? 'Unpublish' : 'Approve & Publish'}
-                </button>
+                <div>
+                  <div className="text-sm font-bold text-slate-900">{selectedClassObj?.name || 'Class'}</div>
+                  <div className="text-[11px] text-slate-500">
+                    {classExams.length} exam term(s) · {selectedClassObj?.studentCount ?? 0} enrolled student(s)
+                  </div>
+                </div>
+              </div>
+
+              {detail && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {isPrincipalOrAdmin && hasAnyLockedMarks && (
+                    <button
+                      onClick={handleUnlockClick}
+                      disabled={unlocking}
+                      className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg inline-flex items-center gap-1.5"
+                    >
+                      <Unlock className="w-3.5 h-3.5" /> {unlocking ? 'Unlocking...' : 'Unlock Marks (1h)'}
+                    </button>
+                  )}
+                  {canSaveAnyMarks && (
+                    <button
+                      disabled={saving}
+                      onClick={handleSaveGridMarks}
+                      className="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg inline-flex items-center gap-1.5"
+                    >
+                      <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save Marks'}
+                    </button>
+                  )}
+                  {isPrincipalOrAdmin && (
+                    <button onClick={() => publishExam({ id: detail.id, published: !detail.published })} className="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-lg inline-flex items-center gap-1">
+                      <CheckCircle className="w-3.5 h-3.5" /> {detail.published ? 'Unpublish' : 'Approve & Publish'}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
-          </div>
-        )}
-      </div>
 
-      {loadingExams || loadingResults ? (
-        <TableSkeleton rows={6} cols={6} />
-      ) : detail ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <select value={sessionFilter} onChange={(e) => setSessionFilter(e.target.value)} className="px-3 py-2 border rounded-lg bg-white">
+                <option value="">All Sessions</option>
+                {(sessRes?.data || []).map((s) => <option key={s.id} value={s.id}>Session {s.name}</option>)}
+              </select>
+              <select value={examId} onChange={(e) => { setExamId(e.target.value); setSectionFilter(''); }} className="px-3 py-2 border rounded-lg font-semibold bg-white">
+                {classExams.length === 0 && <option value="">No Exam Terms for This Class</option>}
+                {classExams.map((e) => <option key={e.id} value={e.id}>{e.title} ({e.published ? 'Published' : 'Draft'})</option>)}
+              </select>
+              <select value={sectionFilter} onChange={(e) => setSectionFilter(e.target.value)} className="px-3 py-2 border rounded-lg bg-white">
+                <option value="">All Sections</option>
+                {sections.map((sec) => <option key={sec} value={sec}>Section {sec}</option>)}
+              </select>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                <input type="text" placeholder="Search student or Adm No..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-8 pr-8 py-2 border rounded-lg" />
+                {search && (<button type="button" onClick={() => setSearch('')} title="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X className="w-3.5 h-3.5" /></button>)}
+              </div>
+            </div>
+
+            {isTeacher && detail && (
+              <div className="text-[11px] text-slate-500">
+                Only your assigned subjects are shown. Marks lock automatically 1 hour after first submission (afterwards Admin, Principal, or Office Staff can edit).
+              </div>
+            )}
+          </div>
+
+          {loadingExams || loadingResults ? (
+            <TableSkeleton rows={6} cols={6} />
+          ) : detail ? (
         <>
         <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto thin-scroll text-xs no-print">
           <div className="p-4 border-b flex items-center justify-between bg-slate-50/70">
@@ -555,8 +728,10 @@ export default function ResultsScreen() {
         </>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-xs text-slate-400">
-          No examination found for the selected Session / Class filter.
+          No examination found for {selectedClassObj?.name || 'this class'} in the selected session.
         </div>
+      )}
+        </>
       )}
 
       {/* Printable Official Consolidated Report Card (DMC) Modal */}
@@ -735,7 +910,7 @@ export default function ResultsScreen() {
             </p>
           </div>
           <span className="px-2.5 py-1 rounded-full bg-primary-50 text-primary-700 border border-primary-200 text-xs font-semibold">
-            {savedResultCards.length} Saved
+            {visibleSavedCards.length} Saved
           </span>
         </div>
         <div className="overflow-x-auto thin-scroll text-xs">
@@ -753,7 +928,7 @@ export default function ResultsScreen() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {savedResultCards.map((sc) => (
+              {visibleSavedCards.map((sc) => (
                 <tr
                   key={sc.id}
                   onClick={() => sc.cardSnapshot && setCard(sc.cardSnapshot)}
@@ -805,7 +980,7 @@ export default function ResultsScreen() {
                   </td>
                 </tr>
               ))}
-              {savedResultCards.length === 0 && (
+              {visibleSavedCards.length === 0 && (
                 <tr><td colSpan={8} className="py-8 text-center text-slate-400">No Result Cards saved yet. Open any student DMC and click &quot;Save Result Card&quot; or &quot;Print Report Card&quot;.</td></tr>
               )}
             </tbody>

@@ -1,7 +1,7 @@
-﻿import { PROVINCES_PK, STUDENT_STATES, USER_ROLES } from '../../config/env.js';
+import { PROVINCES_PK, STUDENT_STATES, USER_ROLES } from '../../config/env.js';
 import { db } from '../../storage/db.js';
 import { timestampKarachi, todayKarachiISO, uid } from '../../utils/dateKarachi.js';
-import { hasText, nonNegativeAmount, validCnic, validPakPhone } from '../../utils/inputCheck.js';
+import { hasText, matchesSearch, nonNegativeAmount, validCnic, validPakPhone } from '../../utils/inputCheck.js';
 import { fileStorage } from '../../services/fileStorage.js';
 
 const nextAdmFormat = (seq) => `IPG-${todayKarachiISO().slice(0, 4)}-${String(seq).padStart(3, '0')}`;
@@ -65,14 +65,7 @@ export function listStudents(req, res) {
     }
   }
   if (search) {
-    const q = String(search).toLowerCase().trim();
-    rows = rows.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.admissionNo.toLowerCase().includes(q) ||
-        s.fatherName.toLowerCase().includes(q) ||
-        s.phone.toLowerCase().includes(q)
-    );
+    rows = rows.filter((s) => matchesSearch(search, s.name, s.admissionNo, s.fatherName, s.phone));
   }
   if (classId) rows = rows.filter((s) => s.classId === classId);
   if (section) rows = rows.filter((s) => s.section === section);

@@ -1,7 +1,8 @@
-﻿import bcrypt from 'bcryptjs';
+import bcrypt from 'bcryptjs';
 import { db } from '../../storage/db.js';
 import { USER_ROLES } from '../../config/env.js';
 import { timestampKarachi, uid } from '../../utils/dateKarachi.js';
+import { matchesSearch } from '../../utils/inputCheck.js';
 import { fileStorage } from '../../services/fileStorage.js';
 
 export function listRecords(req, res) {
@@ -19,13 +20,8 @@ export function listRecords(req, res) {
 
   if (search) {
     const q = String(search).toLowerCase().trim();
-    deletedStudents = deletedStudents.filter(
-      (r) =>
-        r.name.toLowerCase().includes(q) ||
-        r.admissionNo.toLowerCase().includes(q) ||
-        (r.fatherName || '').toLowerCase().includes(q) ||
-        (r.phone || '').toLowerCase().includes(q) ||
-        (r.className || '').toLowerCase().includes(q)
+    deletedStudents = deletedStudents.filter((r) =>
+      matchesSearch(search, r.name, r.admissionNo, r.fatherName, r.phone, r.className)
     );
     deletedUsers = deletedUsers.filter(
       (u) =>

@@ -18,12 +18,12 @@ export default function ToastHost() {
       {list.map((t) => (
         <div
           key={t.id}
-          className={`pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-lg shadow-lg border text-sm font-medium ${
+          className={`pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-lg shadow-lg border text-xs sm:text-sm font-medium max-h-36 overflow-y-auto break-words ${
             t.type === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
           }`}
         >
           {t.type === 'error' ? <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" /> : <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />}
-          <span className="flex-1">{t.message}</span>
+          <span className="flex-1 min-w-0">{t.message}</span>
           <button onClick={() => dispatch(dismissToast(t.id))} className="text-slate-400 hover:text-slate-600"><X className="w-4 h-4" /></button>
         </div>
       ))}

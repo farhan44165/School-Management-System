@@ -1,4 +1,4 @@
-﻿import bcrypt from 'bcryptjs';
+import bcrypt from 'bcryptjs';
 import { USER_ROLES } from '../../config/env.js';
 import { db } from '../../storage/db.js';
 import { uid } from '../../utils/dateKarachi.js';
@@ -108,12 +108,120 @@ export function listExams(req, res) {
   res.json({ success: true, data: list });
 }
 
+function checkExamScheduleConflicts(draft, subjects, classId, sections, sessionId, examId = null) {
+  const conflicts = [];
+  const subjectConflicts = {};
+  const seenKeys = new Set();
+  const cMap = Object.fromEntries((draft.classes || []).map((c) => [c.id, c.name]));
+  const subMap = Object.fromEntries((draft.subjects || []).map((s) => [s.id, s.name]));
+
+  const addConflict = (subjectId, key, msg) => {
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    conflicts.push(msg);
+    if (!subjectConflicts[subjectId]) subjectConflicts[subjectId] = [];
+    if (!subjectConflicts[subjectId].includes(msg)) subjectConflicts[subjectId].push(msg);
+  };
+
+  for (let i = 0; i < subjects.length; i++) {
+    const sub = subjects[i];
+    const { examDate, startTime, endTime, room, subjectId } = sub;
+    if (!examDate || !startTime || !endTime || !room) continue;
+    const thisSubName = subMap[subjectId] || subjectId;
+    const timeRange = `${startTime}–${endTime}`;
+
+    if (startTime >= endTime) {
+      addConflict(
+        subjectId,
+        `time:${subjectId}`,
+        `${thisSubName}: End time (${endTime}) must be after start time (${startTime}).`
+      );
+      continue;
+    }
+
+    // Intra-exam check: two subjects in the SAME exam on the same date & overlapping time
+    for (let j = 0; j < subjects.length; j++) {
+      if (i === j) continue;
+      const peer = subjects[j];
+      if (!peer.examDate || peer.examDate !== examDate || !peer.startTime || !peer.endTime) continue;
+      if (startTime < peer.endTime && peer.startTime < endTime) {
+        const peerName = subMap[peer.subjectId] || peer.subjectId;
+        addConflict(
+          subjectId,
+          `intra:${subjectId}:${peer.subjectId}`,
+          `${thisSubName} (${timeRange}) overlaps with ${peerName} (${peer.startTime}–${peer.endTime}) in this same exam on ${examDate}.`
+        );
+      }
+    }
+
+    for (const otherEx of draft.examinations) {
+      if (examId && otherEx.id === examId) continue;
+      if (sessionId && otherEx.sessionId && otherEx.sessionId !== sessionId) continue;
+
+      const targetSections = Array.isArray(sections) && sections.length > 0 ? sections : null;
+      const otherSections = Array.isArray(otherEx.sections) && otherEx.sections.length > 0 ? otherEx.sections : null;
+      const sameClass = otherEx.classId === classId;
+      const sectionsOverlap = !targetSections || !otherSections || targetSections.some((s) => otherSections.includes(s));
+
+      for (const otherSub of otherEx.subjects || []) {
+        if (!otherSub.examDate || otherSub.examDate !== examDate) continue;
+        if (!otherSub.startTime || !otherSub.endTime) continue;
+
+        const timeOverlap = startTime < otherSub.endTime && otherSub.startTime < endTime;
+        if (!timeOverlap) continue;
+
+        const otherClassName = cMap[otherEx.classId] || otherEx.classId;
+        const otherSubName = subMap[otherSub.subjectId] || otherSub.subjectId;
+        const otherTimeRange = `${otherSub.startTime}–${otherSub.endTime}`;
+
+        // Conflict 1: Same class and section at same time
+        if (sameClass && sectionsOverlap) {
+          const secLabel = targetSections ? `Sec ${targetSections.join(', ')}` : 'All Sections';
+          addConflict(
+            subjectId,
+            `cls:${subjectId}:${otherEx.id}:${otherSub.subjectId}`,
+            `${thisSubName} (${timeRange}) overlaps with ${otherSubName} (${otherTimeRange}) for ${otherClassName} (${secLabel}) on ${examDate}.`
+          );
+        }
+
+        // Conflict 2: Same room at same time (deduplicated per class/date/time/room)
+        const normRoom = room.toLowerCase().trim();
+        const otherRoom = String(otherSub.room || '').toLowerCase().trim();
+        if (normRoom && otherRoom && normRoom === otherRoom) {
+          addConflict(
+            subjectId,
+            `room:${subjectId}:${otherEx.id}:${examDate}:${otherTimeRange}:${normRoom}`,
+            `Room "${room.trim()}" is already booked for ${otherClassName} (${otherEx.title}) on ${examDate} at ${otherTimeRange}.`
+          );
+        }
+      }
+    }
+  }
+
+  return { conflicts, subjectConflicts };
+}
+
 export async function createExam(req, res, next) {
   try {
     const { title, sessionId, classId, sections = [], startDate = '', endDate = '', subjects = [] } = req.body || {};
     if (!hasText(title) || !hasText(classId) || !Array.isArray(subjects) || !subjects.length) {
       return res.status(400).json({ success: false, message: 'Title, class, and subjects required.' });
     }
+
+    const state = db.read();
+    const targetSessionId = sessionId || state.settings?.activeSessionId || '';
+    const { conflicts, subjectConflicts } = checkExamScheduleConflicts(state, subjects, classId, sections, targetSessionId);
+    if (conflicts.length > 0) {
+      const affectedCount = Object.keys(subjectConflicts).length;
+      return res.status(409).json({
+        success: false,
+        conflicts: true,
+        message: `Schedule conflict on ${affectedCount} subject${affectedCount !== 1 ? 's' : ''}. Please adjust the highlighted row(s).`,
+        conflictList: conflicts,
+        subjectConflicts,
+      });
+    }
+
     const created = await db.commit((draft) => {
       const ex = {
         id: uid('exm'),
@@ -156,6 +264,22 @@ export async function updateExam(req, res, next) {
     if (!hasText(title) || !hasText(classId) || !Array.isArray(subjects) || !subjects.length) {
       return res.status(400).json({ success: false, message: 'Title, class, and subjects required.' });
     }
+
+    const state = db.read();
+    const existing = state.examinations.find((e) => e.id === req.params.id);
+    const targetSessionId = sessionId || existing?.sessionId || state.settings?.activeSessionId || '';
+    const { conflicts, subjectConflicts } = checkExamScheduleConflicts(state, subjects, classId, sections, targetSessionId, req.params.id);
+    if (conflicts.length > 0) {
+      const affectedCount = Object.keys(subjectConflicts).length;
+      return res.status(409).json({
+        success: false,
+        conflicts: true,
+        message: `Schedule conflict on ${affectedCount} subject${affectedCount !== 1 ? 's' : ''}. Please adjust the highlighted row(s).`,
+        conflictList: conflicts,
+        subjectConflicts,
+      });
+    }
+
     const updated = await db.commit((draft) => {
       const ex = draft.examinations.find((e) => e.id === req.params.id);
       if (!ex) throw Object.assign(new Error('Exam not found.'), { statusCode: 404 });

@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { ArrowLeftRight, Plus, Printer, Settings2, Share2, Trash2 } from 'lucide-react';
+import {
+  AlertCircle, ArrowLeft, ArrowLeftRight, ArrowRight, Plus, Printer, Settings2, Share2, Trash2,
+} from 'lucide-react';
 import {
   useGetTimetableQuery, useCreateTimetableSlotMutation, useDeleteTimetableSlotMutation, useSaveTimetableConfigMutation,
   useGetClassesQuery, useGetSubjectsQuery, useGetStaffQuery, useGetSettingsQuery,
@@ -9,21 +11,25 @@ import { useAuth } from '../../hooks/useAuth.js';
 import { pushToast } from '../../components/ui/toastSlice.js';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import Modal from '../../components/ui/Modal.jsx';
-import { CardsSkeleton } from '../../components/ui/Skeleton.jsx';
+import SearchInput from '../../components/ui/SearchInput.jsx';
+import { CardsSkeleton, TableSkeleton } from '../../components/ui/Skeleton.jsx';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const EMPTY = [];
 
 export default function TimetableScreen() {
   const dispatch = useDispatch();
   const { user, isPrincipalOrAdmin, isOfficeStaff, isTeacher } = useAuth();
   const canManageTimetable = isPrincipalOrAdmin || isOfficeStaff;
+
   const [viewMode, setViewMode] = useState(isTeacher ? 'teacher' : 'class');
   const [layoutMode, setLayoutMode] = useState('periods-rows'); // 'periods-rows' | 'days-rows'
-  const [selectedClass, setSelectedClass] = useState('cls_9');
-  const [selectedSection, setSelectedSection] = useState('A');
-  const [selectedTeacher, setSelectedTeacher] = useState(user?.staffId || 'stf_2');
+  const [selectedClassSection, setSelectedClassSection] = useState(null); // { classId, section } | null
+  const [selectedTeacherId, setSelectedTeacherId] = useState(''); // string | ''
+  const [listSearch, setListSearch] = useState('');
   const [modal, setModal] = useState(false);
   const [slotError, setSlotError] = useState('');
+  const [conflictDetails, setConflictDetails] = useState([]);
   const [configModal, setConfigModal] = useState(false);
   const [configDraft, setConfigDraft] = useState([]);
   const [form, setForm] = useState({
@@ -31,55 +37,150 @@ export default function TimetableScreen() {
     subjectId: 'sub_math', teacherId: 'stf_2', room: 'Room 101',
   });
 
-  const { data: ttRes, isLoading } = useGetTimetableQuery(
-    viewMode === 'class' ? { classId: selectedClass } : { teacherId: selectedTeacher }
-  );
-  const { data: clsRes } = useGetClassesQuery();
+  const { data: ttRes, isLoading } = useGetTimetableQuery();
+  const { data: clsRes, isLoading: loadingClasses } = useGetClassesQuery();
   const { data: subRes } = useGetSubjectsQuery();
-  const { data: stfRes } = useGetStaffQuery({ isTeacher: 'true' });
+  const { data: stfRes, isLoading: loadingTeachers } = useGetStaffQuery({ isTeacher: 'true' });
   const { data: setRes } = useGetSettingsQuery();
   const [createSlot] = useCreateTimetableSlotMutation();
   const [deleteSlot] = useDeleteTimetableSlotMutation();
   const [saveConfig, { isLoading: savingConfig }] = useSaveTimetableConfigMutation();
 
-  const classes = clsRes?.data || [];
-  const teachers = stfRes?.data || [];
+  const allSlots = ttRes?.data || EMPTY;
+  const classes = clsRes?.data || EMPTY;
+  const subjects = subRes?.data || EMPTY;
+  const teachers = stfRes?.data || EMPTY;
   const school = setRes?.data?.settings;
-  const slotsConfig = ttRes?.slotsConfig || [];
-  const currentClassObj = classes.find((c) => c.id === selectedClass);
+  const slotsConfig = ttRes?.slotsConfig || EMPTY;
   const formClassObj = classes.find((c) => c.id === form.classId);
 
-  useEffect(() => {
-    if (isTeacher && user?.staffId) {
-      setViewMode('teacher');
-      setSelectedTeacher(user.staffId);
-    }
-  }, [isTeacher, user]);
+  const classMap = useMemo(() => Object.fromEntries(classes.map((c) => [c.id, c.name])), [classes]);
+  const subjectMap = useMemo(() => Object.fromEntries(subjects.map((s) => [s.id, s.name])), [subjects]);
 
+  // Build Class & Section master rows
+  const classSectionRows = useMemo(() => {
+    const rows = [];
+    for (const cls of classes) {
+      const secs = Array.isArray(cls.sections) && cls.sections.length ? cls.sections : ['A'];
+      for (const sec of secs) {
+        const periodCount = allSlots.filter((s) => s.classId === cls.id && s.section === sec).length;
+        const classTeacherName = cls.sectionTeacherNames?.[sec] || '';
+        rows.push({
+          key: `${cls.id}_${sec}`,
+          classId: cls.id,
+          className: cls.name,
+          section: sec,
+          classTeacherName,
+          periodCount,
+        });
+      }
+    }
+    const q = listSearch.toLowerCase().trim();
+    if (!q) return rows;
+    return rows.filter((r) =>
+      r.className.toLowerCase().includes(q) ||
+      `section ${r.section}`.toLowerCase().includes(q) ||
+      r.section.toLowerCase().includes(q) ||
+      r.classTeacherName.toLowerCase().includes(q)
+    );
+  }, [classes, allSlots, listSearch]);
+
+  // Build Teacher master rows with assigned subjects/classes & scheduled period count
+  const teacherRows = useMemo(() => {
+    const rows = teachers.map((t) => {
+      const assignedSubjectNames = new Set();
+      const assignedClassLabels = new Set();
+
+      for (const sid of t.assignedSubjects || []) {
+        if (subjectMap[sid]) assignedSubjectNames.add(subjectMap[sid]);
+      }
+      for (const cid of t.assignedClasses || []) {
+        if (classMap[cid]) assignedClassLabels.add(classMap[cid]);
+      }
+      for (const cls of classes) {
+        for (const [sec, tid] of Object.entries(cls.sectionTeachers || {})) {
+          if (tid === t.id) assignedClassLabels.add(`${cls.name} (${sec})`);
+        }
+        for (const a of cls.subjectAssignments || []) {
+          if (a.teacherId === t.id) {
+            if (a.subjectName || subjectMap[a.subjectId]) assignedSubjectNames.add(a.subjectName || subjectMap[a.subjectId]);
+            assignedClassLabels.add(a.section ? `${cls.name} (${a.section})` : cls.name);
+          }
+        }
+      }
+
+      const periodCount = allSlots.filter((s) => s.teacherId === t.id).length;
+      return {
+        ...t,
+        assignedSubjectsLabel: Array.from(assignedSubjectNames).join(', '),
+        assignedClassesLabel: Array.from(assignedClassLabels).join(', '),
+        periodCount,
+      };
+    });
+
+    const q = listSearch.toLowerCase().trim();
+    if (!q) return rows;
+    return rows.filter((t) =>
+      (t.name || '').toLowerCase().includes(q) ||
+      (t.employeeCode || '').toLowerCase().includes(q) ||
+      t.assignedSubjectsLabel.toLowerCase().includes(q) ||
+      t.assignedClassesLabel.toLowerCase().includes(q)
+    );
+  }, [teachers, classes, subjectMap, classMap, allSlots, listSearch]);
+
+  const isDetailOpen = viewMode === 'class' ? Boolean(selectedClassSection) : Boolean(selectedTeacherId);
+
+  // Active grid slots for the opened Class & Section or Teacher
   const slots = useMemo(() => {
-    return [...(ttRes?.data || [])]
-      .filter((s) => viewMode !== 'class' || !selectedSection || s.section === selectedSection)
-      .sort((a, b) => (a.startTime > b.startTime ? 1 : -1));
-  }, [ttRes, viewMode, selectedSection]);
+    if (viewMode === 'class' && selectedClassSection) {
+      return allSlots
+        .filter((s) => s.classId === selectedClassSection.classId && s.section === selectedClassSection.section)
+        .sort((a, b) => (a.startTime > b.startTime ? 1 : -1));
+    }
+    if (viewMode === 'teacher' && selectedTeacherId) {
+      return allSlots
+        .filter((s) => s.teacherId === selectedTeacherId)
+        .sort((a, b) => (a.startTime > b.startTime ? 1 : -1));
+    }
+    return EMPTY;
+  }, [allSlots, viewMode, selectedClassSection, selectedTeacherId]);
+
+  const selectedClassObj = selectedClassSection ? classes.find((c) => c.id === selectedClassSection.classId) : null;
+  const selectedTeacherObj = selectedTeacherId ? teachers.find((t) => t.id === selectedTeacherId) : null;
 
   const targetTitle = viewMode === 'class'
-    ? `${currentClassObj?.name || 'Class'}${selectedSection ? ` - Section ${selectedSection}` : ''}`
-    : `${teachers.find((t) => t.id === selectedTeacher)?.name || user?.name || 'Teacher'}`;
+    ? `${selectedClassObj?.name || 'Class'}${selectedClassSection?.section ? ` - Section ${selectedClassSection.section}` : ''}`
+    : `${selectedTeacherObj?.name || user?.name || 'Teacher'}`;
 
-  const openAddForCell = (day, cfg) => {
-    const cid = viewMode === 'class' ? selectedClass : (classes[0]?.id || form.classId);
-    const sec = viewMode === 'class' ? (selectedSection || 'A') : 'A';
+  const switchTab = (mode) => {
+    setViewMode(mode);
+    setSelectedClassSection(null);
+    setSelectedTeacherId('');
+    setListSearch('');
+  };
+
+  const openAddModal = (day = 'Monday', cfg = null) => {
+    const cid = viewMode === 'class' && selectedClassSection
+      ? selectedClassSection.classId
+      : (classes[0]?.id || form.classId);
+    const sec = viewMode === 'class' && selectedClassSection
+      ? selectedClassSection.section
+      : (classes.find((c) => c.id === cid)?.sections?.[0] || 'A');
+    const tid = viewMode === 'teacher' && selectedTeacherId
+      ? selectedTeacherId
+      : (teachers[0]?.id || form.teacherId);
     const clsObj = classes.find((c) => c.id === cid);
     const defaultRoom = `Room ${clsObj?.name?.replace(/\D+/g, '') || '1'}${sec}`;
     setSlotError('');
+    setConflictDetails([]);
     setForm((p) => ({
       ...p,
       classId: cid,
       section: sec,
-      teacherId: viewMode === 'teacher' ? selectedTeacher : (teachers[0]?.id || p.teacherId),
+      teacherId: tid,
       day,
-      startTime: cfg.startTime,
-      endTime: cfg.endTime,
+      startTime: cfg?.startTime || p.startTime,
+      endTime: cfg?.endTime || p.endTime,
       room: defaultRoom,
     }));
     setModal(true);
@@ -126,7 +227,7 @@ export default function TimetableScreen() {
           {canManageTimetable && (
             <button
               type="button"
-              onClick={() => openAddForCell(day, cfg)}
+              onClick={() => openAddModal(day, cfg)}
               className="hidden group-hover:inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-primary-50 text-primary-700 hover:bg-primary-100 text-[10px] font-semibold no-print"
             >
               + Add
@@ -169,21 +270,25 @@ export default function TimetableScreen() {
         subtitle="Single-page Monday–Saturday weekly schedule by Class & Section or by Teacher"
         actions={
           <div className="flex flex-wrap gap-2 no-print">
-            <button
-              type="button"
-              onClick={() => setLayoutMode((m) => (m === 'periods-rows' ? 'days-rows' : 'periods-rows'))}
-              className="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
-              title="Switch rows and columns"
-            >
-              <ArrowLeftRight className="w-3.5 h-3.5 text-primary-600" />
-              {layoutMode === 'periods-rows' ? 'Periods on Rows' : 'Days on Rows'}
-            </button>
-            <button onClick={handleShare} className="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5">
-              <Share2 className="w-3.5 h-3.5" /> Share
-            </button>
-            <button onClick={() => window.print()} className="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5">
-              <Printer className="w-3.5 h-3.5" /> Print Timetable
-            </button>
+            {isDetailOpen && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setLayoutMode((m) => (m === 'periods-rows' ? 'days-rows' : 'periods-rows'))}
+                  className="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
+                  title="Switch rows and columns"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5 text-primary-600" />
+                  {layoutMode === 'periods-rows' ? 'Periods on Rows' : 'Days on Rows'}
+                </button>
+                <button onClick={handleShare} className="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5">
+                  <Share2 className="w-3.5 h-3.5" /> Share
+                </button>
+                <button onClick={() => window.print()} className="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5">
+                  <Printer className="w-3.5 h-3.5" /> Print Timetable
+                </button>
+              </>
+            )}
             {canManageTimetable && (
               <>
                 <button
@@ -192,7 +297,7 @@ export default function TimetableScreen() {
                 >
                   <Settings2 className="w-3.5 h-3.5" /> Time Slots
                 </button>
-                <button onClick={() => { setSlotError(''); setModal(true); }} className="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1">
+                <button onClick={() => openAddModal()} className="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1">
                   <Plus className="w-4 h-4" /> Add Period
                 </button>
               </>
@@ -201,55 +306,205 @@ export default function TimetableScreen() {
         }
       />
 
-      <div className="bg-white border rounded-xl p-3.5 mb-4 flex flex-wrap items-center justify-between gap-3 text-xs no-print">
+      {/* Mode Tabs + Back/Search Bar */}
+      <div className="bg-white border border-slate-200 rounded-xl p-3.5 mb-4 flex flex-wrap items-center justify-between gap-3 text-xs no-print">
         <div className="flex flex-wrap gap-2">
-          {isTeacher ? (
-            <>
-              <button onClick={() => setViewMode('teacher')} className={`px-3.5 py-2 rounded-lg font-semibold ${viewMode === 'teacher' ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
-                My Weekly Schedule
-              </button>
-              <button onClick={() => setViewMode('class')} className={`px-3.5 py-2 rounded-lg font-semibold ${viewMode === 'class' ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
-                View by Class &amp; Section
-              </button>
-            </>
-          ) : (
-            <>
-              <button onClick={() => setViewMode('class')} className={`px-3.5 py-2 rounded-lg font-semibold ${viewMode === 'class' ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
-                View by Class &amp; Section
-              </button>
-              <button onClick={() => setViewMode('teacher')} className={`px-3.5 py-2 rounded-lg font-semibold ${viewMode === 'teacher' ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
-                View by Teacher
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => switchTab('class')}
+            className={`px-3.5 py-2 rounded-lg font-semibold transition-colors ${viewMode === 'class' ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+          >
+            View by Class &amp; Section
+          </button>
+          <button
+            type="button"
+            onClick={() => switchTab('teacher')}
+            className={`px-3.5 py-2 rounded-lg font-semibold transition-colors ${viewMode === 'teacher' ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+          >
+            View by Teacher
+          </button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {viewMode === 'class' ? (
-            <>
-              <select value={selectedClass} onChange={(e) => { setSelectedClass(e.target.value); setSelectedSection('A'); }} className="px-3 py-2 border rounded-lg font-semibold">
-                {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              <select value={selectedSection} onChange={(e) => setSelectedSection(e.target.value)} className="px-3 py-2 border rounded-lg font-semibold">
-                <option value="">All Sections</option>
-                {(currentClassObj?.sections || ['A']).map((sec) => <option key={sec} value={sec}>Section {sec}</option>)}
-              </select>
-            </>
-          ) : isTeacher ? (
-            <div className="px-3 py-2 bg-primary-50 text-primary-800 border border-primary-200 rounded-lg font-semibold">
-              {user?.name}
-            </div>
-          ) : (
-            <select value={selectedTeacher} onChange={(e) => setSelectedTeacher(e.target.value)} className="px-3 py-2 border rounded-lg font-semibold">
-              {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          )}
-        </div>
+        {!isDetailOpen ? (
+          <SearchInput
+            className="w-full sm:w-72"
+            placeholder={viewMode === 'class' ? 'Search class, section, or class teacher...' : 'Search teacher, code, or subject...'}
+            value={listSearch}
+            onChange={setListSearch}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              if (viewMode === 'class') setSelectedClassSection(null);
+              else setSelectedTeacherId('');
+            }}
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            {viewMode === 'class' ? 'Back to Classes List' : 'Back to Teachers List'}
+          </button>
+        )}
       </div>
 
-      {isLoading ? (
+      {/* Master List OR Detail Weekly Grid */}
+      {!isDetailOpen ? (
+        isLoading || loadingClasses || loadingTeachers ? (
+          <TableSkeleton rows={8} cols={4} />
+        ) : viewMode === 'class' ? (
+          /* ── Class & Section Master List ────────────────────────────────── */
+          <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+            <div className="overflow-x-auto thin-scroll">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase whitespace-nowrap">
+                    <th className="py-3 px-4">Class</th>
+                    <th className="py-3 px-4">Section</th>
+                    <th className="py-3 px-4">Class Teacher</th>
+                    <th className="py-3 px-4 text-center">Scheduled Periods</th>
+                    <th className="py-3 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {classSectionRows.map((row) => (
+                    <tr
+                      key={row.key}
+                      onClick={() => setSelectedClassSection({ classId: row.classId, section: row.section })}
+                      className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
+                    >
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); setSelectedClassSection({ classId: row.classId, section: row.section }); }}
+                          className="font-semibold text-slate-900 group-hover:text-primary-700 group-hover:underline text-left"
+                        >
+                          {row.className}
+                        </button>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px]">
+                          Section {row.section}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap text-slate-700">
+                        {row.classTeacherName || <span className="text-slate-400">Unassigned</span>}
+                      </td>
+                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                        {row.periodCount > 0 ? (
+                          <span className="px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 border border-primary-200 font-semibold text-[11px]">
+                            {row.periodCount} Period{row.periodCount !== 1 ? 's' : ''}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">0 Periods</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 text-primary-700 font-semibold group-hover:underline">
+                          View Timetable <ArrowRight className="w-3.5 h-3.5" />
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {classSectionRows.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400">
+                        No classes or sections match your search.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+          /* ── Teacher Master List ────────────────────────────────────────── */
+          <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+            <div className="overflow-x-auto thin-scroll">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase whitespace-nowrap">
+                    <th className="py-3 px-4">Teacher Name</th>
+                    <th className="py-3 px-4">Code</th>
+                    <th className="py-3 px-4">Assigned Subjects / Classes</th>
+                    <th className="py-3 px-4 text-center">Scheduled Periods</th>
+                    <th className="py-3 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {teacherRows.map((t) => (
+                    <tr
+                      key={t.id}
+                      onClick={() => setSelectedTeacherId(t.id)}
+                      className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
+                    >
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); setSelectedTeacherId(t.id); }}
+                          className="flex items-center gap-2.5 text-left"
+                        >
+                          <div className="w-8 h-8 rounded-full bg-primary-50 border border-primary-200 text-primary-700 font-bold text-[11px] flex items-center justify-center overflow-hidden shrink-0">
+                            {t.photoUrl ? (
+                              <img src={t.photoUrl} alt={t.name} className="w-full h-full object-cover" />
+                            ) : (
+                              (t.name || 'T').charAt(0).toUpperCase()
+                            )}
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 group-hover:text-primary-700 group-hover:underline">{t.name}</div>
+                            {t.designation && <div className="text-[11px] text-slate-400">{t.designation}</div>}
+                          </div>
+                        </button>
+                      </td>
+                      <td className="py-3 px-4 font-mono font-semibold text-primary-700 whitespace-nowrap">
+                        {t.employeeCode || '—'}
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 max-w-md">
+                        {t.assignedSubjectsLabel || t.assignedClassesLabel ? (
+                          <div className="space-y-0.5">
+                            {t.assignedSubjectsLabel && (
+                              <div className="font-medium text-slate-800 truncate">{t.assignedSubjectsLabel}</div>
+                            )}
+                            {t.assignedClassesLabel && (
+                              <div className="text-[11px] text-slate-500 truncate">{t.assignedClassesLabel}</div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-slate-400">No subjects/classes assigned</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                        {t.periodCount > 0 ? (
+                          <span className="px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 border border-primary-200 font-semibold text-[11px]">
+                            {t.periodCount} Period{t.periodCount !== 1 ? 's' : ''}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">0 Periods</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 text-primary-700 font-semibold group-hover:underline">
+                          View Schedule <ArrowRight className="w-3.5 h-3.5" />
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {teacherRows.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400">
+                        No teachers match your search.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      ) : isLoading ? (
         <CardsSkeleton count={6} />
       ) : (
+        /* ── Detail Weekly Timetable Grid ─────────────────────────────────── */
         <div className="print-sheet bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto text-xs">
           <div className="p-3.5 border-b bg-slate-50/70 flex items-center justify-between">
             <div>
@@ -331,11 +586,12 @@ export default function TimetableScreen() {
       )}
 
       {/* Add Period Slot Modal */}
-      <Modal open={modal} onClose={() => { setModal(false); setSlotError(''); }} title="Add Timetable Period Slot" maxWidth="max-w-md">
+      <Modal open={modal} onClose={() => { setModal(false); setSlotError(''); setConflictDetails([]); }} title="Add Timetable Period Slot" maxWidth="max-w-md">
         <form
           onSubmit={async (e) => {
             e.preventDefault();
             setSlotError('');
+            setConflictDetails([]);
             try {
               await createSlot(form).unwrap();
               dispatch(pushToast({ message: 'Period added to timetable.' }));
@@ -343,14 +599,31 @@ export default function TimetableScreen() {
             } catch (err) {
               const msg = err?.data?.message || 'Schedule conflict detected.';
               setSlotError(msg);
+              const conflicts = msg.split('. ').filter((s) => s.trim().length > 0);
+              setConflictDetails(conflicts);
               dispatch(pushToast({ type: 'error', message: msg }));
             }
           }}
           className="space-y-3 text-xs"
         >
           {slotError && (
-            <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg font-medium">
-              {slotError}
+            <div className="p-3 bg-rose-50 border-2 border-rose-300 rounded-lg space-y-2">
+              <div className="flex items-center gap-2 font-bold text-rose-900 text-sm">
+                <AlertCircle className="w-4 h-4" />
+                <span>Scheduling Conflict</span>
+              </div>
+              {conflictDetails.length > 0 ? (
+                <ul className="list-disc list-inside space-y-1 text-rose-800 text-xs">
+                  {conflictDetails.map((detail, idx) => (
+                    <li key={idx}>{detail}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-rose-800 text-xs">{slotError}</p>
+              )}
+              <p className="text-rose-700 text-xs mt-2 font-medium">
+                Please change the class/section, teacher, room, or time slot to resolve the conflict.
+              </p>
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -387,7 +660,7 @@ export default function TimetableScreen() {
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">Subject</label>
               <select value={form.subjectId} onChange={(e) => { setSlotError(''); setForm({ ...form, subjectId: e.target.value }); }} className="w-full px-3 py-2 border rounded-lg bg-white">
-                {(subRes?.data || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
             <div>
@@ -398,7 +671,7 @@ export default function TimetableScreen() {
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => { setModal(false); setSlotError(''); }} className="px-4 py-2 bg-slate-100 rounded-lg">Cancel</button>
+            <button type="button" onClick={() => { setModal(false); setSlotError(''); setConflictDetails([]); }} className="px-4 py-2 bg-slate-100 rounded-lg">Cancel</button>
             <button type="submit" className="px-4 py-2 bg-primary-600 text-white rounded-lg font-semibold">Save Slot</button>
           </div>
         </form>
@@ -422,11 +695,11 @@ export default function TimetableScreen() {
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {configDraft.map((row, idx) => (
               <div key={idx} className="grid grid-cols-12 gap-2 items-center p-2 bg-slate-50 border rounded-lg">
-                <input type="text" value={row.label} onChange={(e) => setConfigDraft((p) => p.map((x, i) => i === idx ? { ...x, label: e.target.value } : x))} className="col-span-4 px-2 py-1 border rounded bg-white" placeholder="Label" />
-                <input type="time" value={row.startTime} onChange={(e) => setConfigDraft((p) => p.map((x, i) => i === idx ? { ...x, startTime: e.target.value } : x))} className="col-span-3 px-2 py-1 border rounded bg-white" />
-                <input type="time" value={row.endTime} onChange={(e) => setConfigDraft((p) => p.map((x, i) => i === idx ? { ...x, endTime: e.target.value } : x))} className="col-span-3 px-2 py-1 border rounded bg-white" />
+                <input type="text" value={row.label} onChange={(e) => setConfigDraft((p) => p.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))} className="col-span-4 px-2 py-1 border rounded bg-white" placeholder="Label" />
+                <input type="time" value={row.startTime} onChange={(e) => setConfigDraft((p) => p.map((x, i) => (i === idx ? { ...x, startTime: e.target.value } : x)))} className="col-span-3 px-2 py-1 border rounded bg-white" />
+                <input type="time" value={row.endTime} onChange={(e) => setConfigDraft((p) => p.map((x, i) => (i === idx ? { ...x, endTime: e.target.value } : x)))} className="col-span-3 px-2 py-1 border rounded bg-white" />
                 <label className="col-span-1 flex items-center justify-center gap-1 text-[10px]" title="Break?">
-                  <input type="checkbox" checked={row.isBreak} onChange={(e) => setConfigDraft((p) => p.map((x, i) => i === idx ? { ...x, isBreak: e.target.checked } : x))} />
+                  <input type="checkbox" checked={row.isBreak} onChange={(e) => setConfigDraft((p) => p.map((x, i) => (i === idx ? { ...x, isBreak: e.target.checked } : x)))} />
                 </label>
                 <button type="button" onClick={() => setConfigDraft((p) => p.filter((_, i) => i !== idx))} className="col-span-1 text-rose-600 font-bold">×</button>
               </div>
