@@ -93,7 +93,7 @@ export const smsApi = createApi({
     getStudentAttendance: b.query({ query: (params = {}) => ({ url: '/student-attendance', params }), providesTags: ['StudentAttendance'] }),
     getStudentAttendanceSummary: b.query({ query: (params = {}) => ({ url: '/student-attendance/summary', params }), providesTags: ['StudentAttendance'] }),
     markStudentAttendance: b.mutation({ query: (body) => ({ url: '/student-attendance/mark', method: 'POST', body }), invalidatesTags: ['StudentAttendance', 'Dashboard', 'Exams', 'Records'] }),
-    sendAbsentAlert: b.mutation({ query: (body) => ({ url: '/student-attendance/absent-alert', method: 'POST', body }), invalidatesTags: ['Communication', 'Records'] }),
+    sendAbsentAlert: b.mutation({ query: (body) => ({ url: '/student-attendance/absent-alert', method: 'POST', body }), invalidatesTags: ['Communication', 'Records', 'StudentAttendance'] }),
     getAttendanceReport: b.query({ query: (params = {}) => ({ url: '/attendance/report', params }), providesTags: ['Attendance'] }),
 
     getFeeStructures: b.query({ query: () => '/fees/structures', providesTags: ['Fees'] }),

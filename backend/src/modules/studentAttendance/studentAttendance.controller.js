@@ -1,9 +1,35 @@
-﻿import { USER_ROLES } from '../../config/env.js';
+import { USER_ROLES } from '../../config/env.js';
 import { db } from '../../storage/db.js';
 import { timestampKarachi, todayKarachiISO, uid } from '../../utils/dateKarachi.js';
 import { validISODate } from '../../utils/inputCheck.js';
 
-const STUDENT_ATT_CODES = ['Present', 'Absent', 'Leave'];
+const STUDENT_ATT_CODES = ['Present', 'Absent', 'Late', 'Leave'];
+
+function currentKarachiTimeHM() {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Karachi',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date());
+}
+
+function normalizeArrivalTime(val) {
+  if (typeof val !== 'string') return '';
+  const trimmed = val.trim();
+  return /^\d{2}:\d{2}$/.test(trimmed) ? trimmed : '';
+}
+
+function getLatestHistoryField(record, key) {
+  const hist = Array.isArray(record?.history) ? record.history : [];
+  if (!hist.length) return '';
+  return hist[hist.length - 1]?.[key] || '';
+}
+
+function extractHMFromTimestamp(ts) {
+  const m = String(ts || '').match(/\b(\d{2}:\d{2})(?::\d{2})?\b/);
+  return m ? m[1] : '';
+}
 
 function resolveStaffId(user, state) {
   if (user?.staffId) return user.staffId;
@@ -32,19 +58,50 @@ export function listStudentAttendance(req, res) {
   const clsMap = Object.fromEntries((state.classes || []).map((c) => [c.id, c.name]));
   const usrMap = Object.fromEntries((state.users || []).map((u) => [u.id, u.name]));
 
+  // Track which students already had an attendance/absent SMS alert sent per date
+  const alertedSet = new Set();
+  for (const m of state.messages || []) {
+    const msgType = m.attachment?.type;
+    if ((msgType !== 'absent_alert' && msgType !== 'student_sms_alert') || !m.attachment?.date) continue;
+    const d = m.attachment.date;
+    if (Array.isArray(m.attachment.studentIds)) {
+      for (const sid of m.attachment.studentIds) alertedSet.add(`${d}:${sid}`);
+    } else if (m.attachment.classId) {
+      // Legacy alerts without studentIds covered all absents of that class/section on that date
+      alertedSet.add(`${d}:cls:${m.attachment.classId}:${m.attachment.section || ''}`);
+    }
+  }
+
   let list = (state.studentAttendance || []).map((a) => {
     const std = stdMap[a.studentId];
+    const resolvedClassId = a.classId || std?.classId || '';
+    const resolvedSection = a.section || std?.section || '';
+    const markedAt = a.markedAt || getLatestHistoryField(a, 'at') || a.updatedAt || '';
+    const markedByName = a.markedByName || getLatestHistoryField(a, 'byName') || usrMap[a.markedBy] || '';
+    const isAttending = a.status === 'Present' || a.status === 'Late';
+    const arrivalTime = isAttending
+      ? a.arrivalTime || getLatestHistoryField(a, 'arrivalTime') || extractHMFromTimestamp(markedAt)
+      : '';
+    const alertSent =
+      alertedSet.has(`${a.date}:${a.studentId}`) ||
+      (a.status === 'Absent' &&
+        (alertedSet.has(`${a.date}:cls:${resolvedClassId}:${resolvedSection}`) ||
+          alertedSet.has(`${a.date}:cls:${resolvedClassId}:`)));
+
     return {
       ...a,
       studentName: std?.name || a.studentName || a.studentId,
       admissionNo: std?.admissionNo || '',
       fatherName: std?.fatherName || '',
       phone: std?.phone || '',
-      classId: a.classId || std?.classId || '',
-      className: clsMap[a.classId || std?.classId] || a.classId || '',
-      section: a.section || std?.section || '',
-      markedAt: a.markedAt || a.updatedAt || '',
-      markedByName: a.markedByName || usrMap[a.markedBy] || '',
+      photoUrl: std?.photoUrl || '',
+      classId: resolvedClassId,
+      className: clsMap[resolvedClassId] || resolvedClassId,
+      section: resolvedSection,
+      arrivalTime,
+      markedAt,
+      markedByName,
+      alertSent,
     };
   });
 
@@ -81,32 +138,48 @@ export function getStudentAttendanceSummary(req, res) {
   const summary = students.map((std) => {
     const recs = monthRows.filter((r) => r.studentId === std.id);
     const daily = {};
+    const dailyDetails = {};
     let Present = 0;
+    let Late = 0;
     let Absent = 0;
     let Leave = 0;
     for (const r of recs) {
       daily[r.date] = r.status;
+      const isAtt = r.status === 'Present' || r.status === 'Late';
+      dailyDetails[r.date] = {
+        status: r.status,
+        arrivalTime: isAtt
+          ? r.arrivalTime || getLatestHistoryField(r, 'arrivalTime') || extractHMFromTimestamp(r.markedAt || r.updatedAt)
+          : '',
+        remarks: r.remarks || '',
+      };
       if (r.status === 'Present') Present++;
+      else if (r.status === 'Late') Late++;
       else if (r.status === 'Absent') Absent++;
       else if (r.status === 'Leave') Leave++;
     }
     const total = recs.length;
-    const attendancePct = total ? Math.round((Present / total) * 100) : 0;
+    const attended = Present + Late;
+    const attendancePct = total ? Math.round((attended / total) * 100) : 0;
     return {
       studentId: std.id,
       admissionNo: std.admissionNo,
       studentName: std.name,
       fatherName: std.fatherName,
       phone: std.phone,
+      photoUrl: std.photoUrl || '',
       classId: std.classId,
       className: clsMap[std.classId] || std.classId,
       section: std.section,
       Present,
+      Late,
       Absent,
       Leave,
+      attended,
       total,
       attendancePct,
       daily,
+      dailyDetails,
     };
   });
 
@@ -117,9 +190,13 @@ export function getStudentAttendanceSummary(req, res) {
 export async function markStudentAttendance(req, res, next) {
   try {
     const { date, classId, section = '', records = [] } = req.body || {};
-    const targetDate = date || todayKarachiISO();
+    const todayIso = todayKarachiISO();
+    const targetDate = date || todayIso;
     if (!validISODate(targetDate) || !classId || !Array.isArray(records) || !records.length) {
       return res.status(400).json({ success: false, message: 'Valid date, classId, and student attendance records are required.' });
+    }
+    if (targetDate > todayIso) {
+      return res.status(400).json({ success: false, message: 'Cannot mark student attendance for a future date.' });
     }
     for (const r of records) {
       if (!r.studentId || !STUDENT_ATT_CODES.includes(r.status)) {
@@ -129,7 +206,7 @@ export async function markStudentAttendance(req, res, next) {
 
     const state = db.read();
     if (req.user.role === USER_ROLES.TEACHER) {
-      if (targetDate !== todayKarachiISO()) {
+      if (targetDate !== todayIso) {
         return res.status(403).json({ success: false, message: 'Only Admin or Principal can edit past-date student attendance.' });
       }
       const { pairs } = getClassTeacherAssignments(req.user, state);
@@ -148,6 +225,7 @@ export async function markStudentAttendance(req, res, next) {
 
     const clsName = state.classes.find((c) => c.id === classId)?.name || classId;
     const nowTs = timestampKarachi();
+    const defaultTime = currentKarachiTimeHM();
 
     const summary = await db.commit((draft) => {
       if (!Array.isArray(draft.studentAttendance)) draft.studentAttendance = [];
@@ -155,17 +233,41 @@ export async function markStudentAttendance(req, res, next) {
       let updated = 0;
       for (const rec of records) {
         const std = draft.students.find((s) => s.id === rec.studentId);
+        const cleanRemarks = String(rec.remarks || '').trim();
         const existing = draft.studentAttendance.find((a) => a.date === targetDate && a.studentId === rec.studentId);
+        const isAttending = rec.status === 'Present' || rec.status === 'Late';
+        const explicitTime = normalizeArrivalTime(rec.arrivalTime);
+
         if (existing) {
-          const changed = existing.status !== rec.status || (existing.remarks || '') !== (rec.remarks || '');
+          const prevTime = existing.arrivalTime || getLatestHistoryField(existing, 'arrivalTime') || '';
+          const statusOrRemarksChanged =
+            existing.status !== rec.status || (existing.remarks || '') !== cleanRemarks;
+          const cleanTime = isAttending
+            ? explicitTime || (statusOrRemarksChanged || !prevTime ? defaultTime : prevTime)
+            : '';
+          const changed = statusOrRemarksChanged || prevTime !== cleanTime;
+
           existing.status = rec.status;
-          existing.remarks = rec.remarks || '';
+          existing.remarks = cleanRemarks;
+          existing.arrivalTime = cleanTime;
           existing.updatedAt = nowTs;
           existing.markedAt = nowTs;
           existing.markedBy = req.user.id;
           existing.markedByName = req.user.name;
+          if (!Array.isArray(existing.history)) existing.history = [];
+          if (changed || existing.history.length === 0) {
+            existing.history.push({
+              at: nowTs,
+              by: req.user.id,
+              byName: req.user.name,
+              status: rec.status,
+              arrivalTime: cleanTime,
+              remarks: cleanRemarks,
+            });
+          }
           if (changed) updated++;
         } else {
+          const cleanTime = isAttending ? explicitTime || defaultTime : '';
           draft.studentAttendance.push({
             id: uid('satt'),
             date: targetDate,
@@ -173,11 +275,22 @@ export async function markStudentAttendance(req, res, next) {
             classId: std?.classId || classId,
             section: std?.section || section,
             status: rec.status,
-            remarks: rec.remarks || '',
+            arrivalTime: cleanTime,
+            remarks: cleanRemarks,
             markedBy: req.user.id,
             markedByName: req.user.name,
             markedAt: nowTs,
             updatedAt: nowTs,
+            history: [
+              {
+                at: nowTs,
+                by: req.user.id,
+                byName: req.user.name,
+                status: rec.status,
+                arrivalTime: cleanTime,
+                remarks: cleanRemarks,
+              },
+            ],
           });
           created++;
         }
@@ -199,30 +312,43 @@ export async function markStudentAttendance(req, res, next) {
 
 export async function sendAbsentAlert(req, res, next) {
   try {
-    const { date = todayKarachiISO(), classId = '', section = '' } = req.body || {};
+    const { date = todayKarachiISO(), classId = '', section = '', studentId = '', allowAnyStatus = false } = req.body || {};
     const state = db.read();
     const clsName = state.classes.find((c) => c.id === classId)?.name || 'Class';
     const stdMap = Object.fromEntries((state.students || []).map((s) => [s.id, s]));
 
-    let absents = (state.studentAttendance || []).filter((a) => a.date === date && a.status === 'Absent');
-    if (classId) absents = absents.filter((a) => a.classId === classId);
-    if (section) absents = absents.filter((a) => a.section === section);
+    let matches = (state.studentAttendance || []).filter((a) => a.date === date);
+    if (!allowAnyStatus) matches = matches.filter((a) => a.status === 'Absent');
+    if (classId) matches = matches.filter((a) => a.classId === classId);
+    if (section) matches = matches.filter((a) => a.section === section);
+    if (studentId) matches = matches.filter((a) => a.studentId === studentId);
 
-    if (!absents.length) {
-      return res.status(400).json({ success: false, message: 'No absent students found for this date and class/section.' });
+    if (!matches.length) {
+      return res.status(400).json({
+        success: false,
+        message: studentId
+          ? 'Save attendance for this student first before sending an SMS alert.'
+          : 'No absent students found for this date and class/section.',
+      });
     }
 
-    const recipients = absents.map((a) => {
+    const recipients = matches.map((a) => {
       const s = stdMap[a.studentId];
       return {
         studentId: a.studentId,
         name: s?.name || a.studentId,
         admissionNo: s?.admissionNo || '',
         phone: s?.phone || '',
+        status: a.status,
       };
     });
 
-    const msgText = `Absent Alert (${date}) — ${clsName}${section ? ` Sec ${section}` : ''}: ${recipients.length} student(s) marked Absent (${recipients.map((r) => `${r.name} [${r.phone || 'No Phone'}]`).join(', ')}). Parents have been notified.`;
+    const isSingle = Boolean(studentId);
+    const single = recipients[0];
+    const msgType = isSingle && single.status !== 'Absent' ? 'student_sms_alert' : 'absent_alert';
+    const msgText = isSingle
+      ? `Attendance Alert (${date}) — ${clsName}${section ? ` Sec ${section}` : ''}: ${single.name} (${single.admissionNo || 'Student'}) marked ${single.status}. Guardian [${single.phone || 'No Phone'}] notified.`
+      : `Absent Alert (${date}) — ${clsName}${section ? ` Sec ${section}` : ''}: ${recipients.length} student(s) marked Absent (${recipients.map((r) => `${r.name} [${r.phone || 'No Phone'}]`).join(', ')}). Parents have been notified.`;
 
     const created = await db.commit((draft) => {
       if (!Array.isArray(draft.messages)) draft.messages = [];
@@ -234,10 +360,11 @@ export async function sendAbsentAlert(req, res, next) {
         senderRole: req.user.role,
         text: msgText,
         attachment: {
-          type: 'absent_alert',
+          type: msgType,
           date,
           classId,
           section,
+          studentIds: recipients.map((r) => r.studentId),
           count: recipients.length,
         },
         timestamp: timestampKarachi(),
@@ -246,9 +373,9 @@ export async function sendAbsentAlert(req, res, next) {
       draft.messages.push(msg);
       db.appendAudit(draft, {
         user: req.user,
-        action: 'ABSENT_ALERT_SENT',
+        action: msgType === 'absent_alert' ? 'ABSENT_ALERT_SENT' : 'ATTENDANCE_SMS_ALERT_SENT',
         module: 'Communication',
-        details: `Sent absent alert for ${recipients.length} student(s) in ${clsName}${section ? `-${section}` : ''} (${date}).`,
+        details: `Sent attendance SMS alert for ${recipients.length} student(s) in ${clsName}${section ? `-${section}` : ''} (${date}).`,
       });
       return msg;
     });

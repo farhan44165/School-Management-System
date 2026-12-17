@@ -387,7 +387,8 @@ export function getExamResults(req, res) {
     const pct = totalMax > 0 ? Number(((totalObtained / totalMax) * 100).toFixed(2)) : 0;
     const { grade, remarks } = getGrade(pct, state.settings.gradingRules);
     const attRows = (state.studentAttendance || []).filter((a) => a.studentId === std.id);
-    const presentDays = attRows.filter((a) => a.status === 'Present').length;
+    const lateDays = attRows.filter((a) => a.status === 'Late').length;
+    const presentDays = attRows.filter((a) => a.status === 'Present').length + lateDays;
     const absentDays = attRows.filter((a) => a.status === 'Absent').length;
     const leaveDays = attRows.filter((a) => a.status === 'Leave').length;
     const totalDays = attRows.length;
@@ -401,7 +402,7 @@ export function getExamResults(req, res) {
       section: std.section,
       className: cls?.name || exam.classId,
       isClassInchargeForSection: req.user.role !== USER_ROLES.TEACHER || sectionTeachers[std.section] === staffId,
-      attendance: { presentDays, absentDays, leaveDays, totalDays, attendancePct },
+      attendance: { presentDays, lateDays, absentDays, leaveDays, totalDays, attendancePct },
       subjectBreakdown,
       totalMax,
       totalObtained,

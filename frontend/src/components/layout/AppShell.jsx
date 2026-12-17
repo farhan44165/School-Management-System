@@ -58,7 +58,7 @@ export default function AppShell() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Sidebar user={user} school={school} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={handleLogout} />
-      <div className="lg:pl-64 flex flex-col min-h-screen">
+      <div className="lg:pl-64 print:pl-0 flex flex-col min-h-screen">
         <TopBar
           user={user}
           school={school}

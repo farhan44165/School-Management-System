@@ -259,9 +259,73 @@ async function main() {
     const alert = await call('POST', '/student-attendance/absent-alert', {
       classId: 'cls_9',
       section: targetStd.section,
+      studentId: targetStd.id,
     }, teacherTok);
     assert.equal(alert.status, 201);
-    assert.ok(alert.data.data.sentCount >= 1);
+    assert.equal(alert.data.data.sentCount, 1);
+
+    // Verify alertSent & Late + arrivalTime persistence
+    const secondStd = stds.data.data[1];
+    if (secondStd) {
+      const markLate = await call('POST', '/student-attendance/mark', {
+        classId: 'cls_9',
+        section: secondStd.section,
+        records: [{ studentId: secondStd.id, status: 'Late', arrivalTime: '08:14', remarks: 'School bus late' }],
+      }, teacherTok);
+      assert.equal(markLate.status, 200);
+    }
+
+    const attList = await call('GET', `/student-attendance?classId=cls_9&section=${targetStd.section}`, null, teacherTok);
+    assert.equal(attList.status, 200);
+    const savedAbs = attList.data.data.find((a) => a.studentId === targetStd.id);
+    assert.equal(savedAbs.alertSent, true);
+    assert.ok(Array.isArray(savedAbs.history) && savedAbs.history.length >= 1);
+    if (secondStd) {
+      const savedLate = attList.data.data.find((a) => a.studentId === secondStd.id);
+      assert.equal(savedLate.status, 'Late');
+      assert.equal(savedLate.arrivalTime, '08:14');
+    }
+
+    const sumRes = await call('GET', `/student-attendance/summary?classId=cls_9&section=${targetStd.section}`, null, teacherTok);
+    assert.equal(sumRes.status, 200);
+    if (secondStd) {
+      const lateSum = sumRes.data.data.find((r) => r.studentId === secondStd.id);
+      assert.ok(lateSum.Late >= 1);
+      assert.ok(lateSum.dailyDetails && Object.keys(lateSum.dailyDetails).length >= 1);
+    }
+
+    // Future date attendance must be rejected (400)
+    const tomorrow = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const futureBlocked = await call('POST', '/student-attendance/mark', {
+      date: tomorrow,
+      classId: 'cls_9',
+      section: targetStd.section,
+      records: [{ studentId: targetStd.id, status: 'Present' }],
+    }, adminTok);
+    assert.equal(futureBlocked.status, 400);
+
+    // Auto save-time arrivalTime & allowAnyStatus SMS alert
+    if (secondStd) {
+      const autoTimeMark = await call('POST', '/student-attendance/mark', {
+        classId: 'cls_9',
+        section: secondStd.section,
+        records: [{ studentId: secondStd.id, status: 'Present', remarks: 'Auto arrival check' }],
+      }, teacherTok);
+      assert.equal(autoTimeMark.status, 200);
+
+      const smsAny = await call('POST', '/student-attendance/absent-alert', {
+        classId: 'cls_9',
+        section: secondStd.section,
+        studentId: secondStd.id,
+        allowAnyStatus: true,
+      }, teacherTok);
+      assert.equal(smsAny.status, 201);
+
+      const afterList = await call('GET', `/student-attendance?classId=cls_9&section=${secondStd.section}`, null, teacherTok);
+      const updatedRec = afterList.data.data.find((a) => a.studentId === secondStd.id);
+      assert.match(updatedRec.arrivalTime, /^\d{2}:\d{2}$/);
+      assert.equal(updatedRec.alertSent, true);
+    }
 
     // Office Staff cannot mark student attendance
     const staffBlocked = await call('POST', '/student-attendance/mark', {
