@@ -6,6 +6,7 @@ import app from '../backend/src/app.js';
 import { ensureMonthlyAutomation } from '../backend/src/services/monthlyAutomation.js';
 import { DB_FILE_PATH, UPLOADS_FOLDER } from '../backend/src/config/env.js';
 import { jsonDb, JsonDatabase } from '../backend/src/storage/jsonDatabase.js';
+import { timeKarachiHM } from '../backend/src/utils/dateKarachi.js';
 
 let server;
 let baseUrl;
@@ -139,8 +140,20 @@ async function main() {
 
   await check('Staff attendance: first save free, edit requires password for Principal/Office, not for Admin', async () => {
     const d = '2026-12-08';
+    assert.equal(timeKarachiHM(new Date('2026-12-17T00:00:00.000Z')), '05:00');
     const m1 = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Present', remarks: 'On time' }] }, staffTok);
     assert.equal(m1.status, 200);
+
+    const initialRecord = jsonDb.read().attendance.find((r) => r.type === 'staff' && r.date === d && r.targetId === 'stf_2');
+    const savedTime = initialRecord.updatedAt.match(/\s(\d{2}:\d{2}):\d{2} PKT$/);
+    assert.ok(savedTime);
+    assert.equal(initialRecord.inTime, savedTime[1]);
+
+    // Simulate an existing check-in time so corrections must not replace it.
+    await jsonDb.commit((draft) => {
+      const rec = draft.attendance.find((a) => a.type === 'staff' && a.date === d && a.targetId === 'stf_2');
+      rec.inTime = '07:42';
+    });
 
     // Modifying without password as Office Staff must be blocked (403 requiresPassword)
     const mBlocked = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Late', remarks: 'Traffic' }] }, staffTok);
@@ -151,11 +164,35 @@ async function main() {
     const mWithPwd = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Late', remarks: 'Traffic' }], password: 'Office@123' }, staffTok);
     assert.equal(mWithPwd.status, 200);
     assert.equal(mWithPwd.data.data.correctedCount, 1);
+    const correctedRecord = jsonDb.read().attendance.find((r) => r.type === 'staff' && r.date === d && r.targetId === 'stf_2');
+    assert.equal(correctedRecord.inTime, '07:42');
 
     // Admin can modify without password
     const mAdmin = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Present', remarks: 'Admin override' }] }, adminTok);
     assert.equal(mAdmin.status, 200);
     assert.equal(mAdmin.data.data.correctedCount, 1);
+
+    // Future date staff attendance blocked (400)
+    const futureStfDate = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const futureStf = await call('POST', '/attendance/mark', { date: futureStfDate, records: [{ targetId: 'stf_2', status: 'Present' }] }, adminTok);
+    assert.equal(futureStf.status, 400);
+
+    // Monthly staff report supports month filter & dailyDetails
+    const stfRep = await call('GET', '/attendance/report?month=2026-12', null, adminTok);
+    assert.equal(stfRep.status, 200);
+    const stf2Rep = stfRep.data.data.find((r) => r.targetId === 'stf_2');
+    assert.ok(stf2Rep && stf2Rep.daily[d] === 'Present');
+    assert.equal(stf2Rep.dailyDetails[d].inTime, '07:42');
+
+    // Explicit inTime modification requires password for Office Staff, allowed directly for Admin
+    const inBlocked = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Present', inTime: '08:05', remarks: 'Admin override' }] }, staffTok);
+    assert.equal(inBlocked.status, 403);
+    assert.equal(inBlocked.data.requiresPassword, true);
+
+    const inAdmin = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Present', inTime: '08:05', remarks: 'Admin override' }] }, adminTok);
+    assert.equal(inAdmin.status, 200);
+    const updatedInRecord = jsonDb.read().attendance.find((r) => r.type === 'staff' && r.date === d && r.targetId === 'stf_2');
+    assert.equal(updatedInRecord.inTime, '08:05');
   });
 
   await check('Fee invoice, section filter, partial JazzCash payment & audited refund', async () => {
@@ -977,6 +1014,35 @@ async function main() {
     const mismatch = await call('GET', '/students?search=suleman%20nomatchxyz', null, staffTok);
     assert.equal(mismatch.status, 200);
     assert.equal(mismatch.data.data.some((s) => s.id === stdId), false);
+  });
+
+  await check('Large (>2 MB) restore payload bypasses 2 MB parser, exam with marks cannot be deleted, and staff CNIC validated on update', async () => {
+    // 1. Exam with marks in examMarks cannot be deleted (409)
+    const exList = await call('GET', '/examinations', null, adminTok);
+    const examWithMarks = exList.data.data.find((ex) => jsonDb.read().examMarks.some((m) => m.examId === ex.id));
+    if (examWithMarks) {
+      const delEx = await call('DELETE', `/examinations/${examWithMarks.id}`, null, adminTok);
+      assert.equal(delEx.status, 409);
+    }
+
+    // 2. Staff update validates CNIC format
+    const badStfCnic = await call('PUT', '/staff/stf_2', { cnic: 'invalid-cnic' }, adminTok);
+    assert.equal(badStfCnic.status, 400);
+
+    // 3. Restore payload > 2 MB succeeds (not blocked by global 2 MB limit)
+    const snapshot = JSON.parse(JSON.stringify(jsonDb.read()));
+    snapshot.auditLogs = [...(snapshot.auditLogs || []), {
+      id: 'aud_big_pad',
+      timestamp: '17-12-2026 10:00:00 PKT',
+      userId: 'usr_admin',
+      userName: 'Admin',
+      role: 'School Admin',
+      action: 'TEST_PAD',
+      module: 'Settings',
+      details: 'x'.repeat(2_300_000),
+    }];
+    const restoreBig = await call('POST', '/settings/restore', { backupData: snapshot }, adminTok);
+    assert.equal(restoreBig.status, 200);
   });
 
   console.log(`\nAll ${passed} integration tests passed!\n`);

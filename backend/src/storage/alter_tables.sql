@@ -66,3 +66,33 @@ ALTER TABLE document_logs ADD COLUMN IF NOT EXISTS invoice_id     TEXT;
 ALTER TABLE document_logs ADD COLUMN IF NOT EXISTS issued_by      TEXT;
 ALTER TABLE document_logs ADD COLUMN IF NOT EXISTS issued_by_role TEXT;
 ALTER TABLE document_logs ADD COLUMN IF NOT EXISTS issued_at      TEXT;
+
+-- ── settings: timetable slots ─────────────────────────────────────────────
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS timetable_slots JSONB DEFAULT '[]';
+
+-- ── finance_budgets, deleted_documents, deleted_result_cards ──────────────
+CREATE TABLE IF NOT EXISTS finance_budgets (
+  id        TEXT PRIMARY KEY,
+  month     TEXT NOT NULL,
+  category  TEXT NOT NULL,
+  allocated NUMERIC DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_finance_budgets_month ON finance_budgets(month);
+
+CREATE TABLE IF NOT EXISTS deleted_documents (
+  id              TEXT PRIMARY KEY,
+  deleted_at      TEXT,
+  deleted_by      TEXT,
+  deleted_by_role TEXT,
+  data            JSONB DEFAULT '{}'
+);
+
+CREATE TABLE IF NOT EXISTS deleted_result_cards (
+  id              TEXT PRIMARY KEY,
+  exam_id         TEXT,
+  student_id      TEXT,
+  deleted_at      TEXT,
+  deleted_by      TEXT,
+  deleted_by_role TEXT,
+  data            JSONB DEFAULT '{}'
+);

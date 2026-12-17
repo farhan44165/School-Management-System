@@ -1,4 +1,4 @@
-﻿import fs from 'fs';
+import fs from 'fs';
 import path from 'path';
 import express from 'express';
 import cors from 'cors';
@@ -41,9 +41,13 @@ app.use(cors({
 
 // ── Body parser ───────────────────────────────────────────────────────────────
 // Global limit is intentionally small (2 MB) to prevent memory-exhaustion on
-// any ordinary route. The backup-restore route in settings.routes.js overrides
-// this with its own 150 MB parser applied only to that one endpoint.
-app.use(express.json({ limit: '2mb' }));
+// any ordinary route. /api/settings/restore skips this parser so its own
+// 150 MB parser in settings.routes.js applies after admin auth checks.
+const defaultJsonParser = express.json({ limit: '2mb' });
+app.use((req, res, next) => {
+  if (req.path === '/api/settings/restore') return next();
+  return defaultJsonParser(req, res, next);
+});
 
 // ── Security response headers ─────────────────────────────────────────────────
 app.use((req, res, next) => {
@@ -66,7 +70,7 @@ const apiLimiter = rateLimit({
   standardHeaders: true,       // return RateLimit-* headers
   legacyHeaders: false,
   message: { success: false, message: 'Too many requests. Please slow down and try again.' },
-  skip: (req) => req.method === 'GET' && req.path === '/api/health',
+  skip: (req) => process.env.NODE_ENV === 'test' || (req.method === 'GET' && req.path === '/health'),
 });
 app.use('/api', apiLimiter);
 

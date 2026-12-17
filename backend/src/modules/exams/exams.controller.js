@@ -289,15 +289,19 @@ export async function updateExam(req, res, next) {
       if (sessionId) ex.sessionId = sessionId;
       ex.startDate = startDate;
       ex.endDate = endDate;
-      ex.subjects = subjects.map((s) => ({
-        subjectId: s.subjectId,
-        maxMarks: Number(s.maxMarks) || 100,
-        passingMarks: Number(s.passingMarks) || 40,
-        examDate: s.examDate || startDate,
-        startTime: s.startTime || '09:00',
-        endTime: s.endTime || '12:00',
-        room: (s.room || 'Hall A').trim(),
-      }));
+      const prevSubs = Object.fromEntries((ex.subjects || []).map((ps) => [ps.subjectId, ps]));
+      ex.subjects = subjects.map((s) => {
+        const prevSub = prevSubs[s.subjectId];
+        return {
+          subjectId: s.subjectId,
+          maxMarks: Number(s.maxMarks ?? prevSub?.maxMarks) || 100,
+          passingMarks: Number(s.passingMarks ?? prevSub?.passingMarks) || 40,
+          examDate: s.examDate || startDate,
+          startTime: s.startTime || '09:00',
+          endTime: s.endTime || '12:00',
+          room: (s.room || 'Hall A').trim(),
+        };
+      });
       db.appendAudit(draft, {
         user: req.user,
         action: 'EXAM_UPDATED',
@@ -579,7 +583,7 @@ export async function deleteExam(req, res, next) {
       const idx = draft.examinations.findIndex((e) => e.id === req.params.id);
       if (idx === -1) throw Object.assign(new Error('Exam not found.'), { statusCode: 404 });
       const ex = draft.examinations[idx];
-      const hasMarks = (draft.examResults || []).some((r) => r.examId === ex.id);
+      const hasMarks = (draft.examMarks || []).some((m) => m.examId === ex.id);
       if (hasMarks) throw Object.assign(new Error(`Cannot delete "${ex.title}" — marks have already been entered. Unpublish it instead.`), { statusCode: 409 });
       draft.examinations.splice(idx, 1);
       db.appendAudit(draft, { user: req.user, action: 'EXAM_DELETED', module: 'Examinations', details: `Deleted exam ${ex.title}.` });

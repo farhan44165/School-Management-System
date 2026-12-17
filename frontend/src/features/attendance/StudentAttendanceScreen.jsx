@@ -81,10 +81,14 @@ const QUICK_REMARKS = {
 
 function formatTime12h(hm) {
   if (!hm) return '—';
-  const match = String(hm).match(/\b(\d{2}):(\d{2})(?::\d{2})?\b/);
+  const match = String(hm).match(/\b(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(am|pm))?\b/i);
   if (!match) return '—';
-  const h = Number(match[1]);
+  let h = Number(match[1]);
   const mStr = match[2];
+  const meridiem = match[3] ? match[3].toLowerCase() : '';
+  if (meridiem === 'pm' && h < 12) h += 12;
+  if (meridiem === 'am' && h === 12) h = 0;
+  if (h < 0 || h > 23) return '—';
   const suffix = h >= 12 ? 'pm' : 'am';
   const h12 = h % 12 || 12;
   return `${String(h12).padStart(2, '0')}:${mStr} ${suffix}`;

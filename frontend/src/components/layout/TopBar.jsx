@@ -9,7 +9,7 @@ import { setOnlineStatus, setPendingCount, setSyncing } from '../../app/offlineS
 import { syncOfflineQueue } from '../../services/offlineSync.js';
 import { smsApi, useGetStudentsQuery } from '../../services/smsApi.js';
 import { pushToast } from '../ui/toastSlice.js';
-import { formatPKDateFriendly, karachiToday, matchesSearch } from '../../utils/pkHelpers.js';
+import { formatPKDateFriendly, karachiToday, matchesSearch, ROLE_NAMES } from '../../utils/pkHelpers.js';
 
 const DISMISSED_KEY = 'pk_sms_dismissed_notifs';
 const READ_KEY = 'pk_sms_read_notifs';
@@ -411,12 +411,14 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
                 )}
               </div>
 
-              <div className="px-4 py-2.5 border-t border-slate-100 flex justify-end">
-                <button onClick={() => { setNotifOpen(false); navigate('/records'); }}
-                  className="text-xs text-primary-600 font-semibold hover:underline">
-                  View full history →
-                </button>
-              </div>
+              {user?.role !== ROLE_NAMES.TEACHER && (
+                <div className="px-4 py-2.5 border-t border-slate-100 flex justify-end">
+                  <button onClick={() => { setNotifOpen(false); navigate('/records'); }}
+                    className="text-xs text-primary-600 font-semibold hover:underline">
+                    View full history →
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

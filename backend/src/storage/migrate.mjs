@@ -92,6 +92,7 @@ function settings() {
     timezone:            s.timezone          || 'Asia/Karachi',
     date_format:         s.dateFormat        || 'DD-MM-YYYY',
     active_session_id:   s.activeSessionId   || null,
+    timetable_slots:     s.timetableSlots    || [],
     fee_settings:        s.feeSettings       || {},
     attendance_settings: s.attendanceSettings || {},
     grading_rules:       s.gradingRules      || [],
@@ -517,8 +518,38 @@ function audit_logs() {
   }));
 }
 
+function finance_budgets() {
+  return ((db.finance || {}).budgets || []).map((b) => ({
+    id:        b.id,
+    month:     b.month     || '',
+    category:  b.category  || '',
+    allocated: Number(b.allocated) || 0,
+  }));
+}
+
+function deleted_result_cards() {
+  return (db.deletedResultCards || []).map((r) => ({
+    id:              r.id,
+    exam_id:         r.examId        || null,
+    student_id:      r.studentId     || null,
+    deleted_at:      r.deletedAt     || '',
+    deleted_by:      r.deletedBy     || '',
+    deleted_by_role: r.deletedByRole || '',
+    data:            r,
+  }));
+}
+
+function deleted_documents() {
+  return (db.deletedDocuments || []).map((d) => ({
+    id:              d.id,
+    deleted_at:      d.deletedAt     || '',
+    deleted_by:      d.deletedBy     || '',
+    deleted_by_role: d.deletedByRole || '',
+    data:            d,
+  }));
+}
 function result_cards() {
-  const cards = db.resultCards || db.savedResultCards || [];
+  const cards = db.savedResultCards || db.resultCards || [];
   return cards.map((r) => ({
     id:         r.id,
     exam_id:    r.examId    || null,
@@ -587,19 +618,22 @@ await upsert('fee_structures',     fee_structures(),     'fee_structures');
 await upsert('fee_invoices',       fee_invoices(),       'fee_invoices');
 await upsert('fee_payments',       fee_payments(),       'fee_payments');
 await upsert('finance_expenses',   finance_expenses(),   'finance_expenses');
-await upsert('finance_incomes',    finance_incomes(),    'finance_incomes');
-await upsert('examinations',       examinations(),       'examinations');
-await upsert('exam_marks',         exam_marks(),         'exam_marks');
-await upsert('result_cards',       result_cards(),       'result_cards');
-await upsert('timetable',          timetable(),          'timetable');
-await upsert('events',             events(),             'events');
-await upsert('messages',           messages(),           'messages');
-await upsert('complaints',         complaints(),         'complaints');
-await upsert('leave_requests',     leave_requests(),     'leave_requests');
-await upsert('payrolls',           payrolls(),           'payrolls');
-await upsert('deleted_students',   deleted_students(),   'deleted_students');
-await upsert('deleted_users',      deleted_users(),      'deleted_users');
-await upsert('document_logs',      document_logs(),      'document_logs');
+await upsert('finance_incomes',      finance_incomes(),      'finance_incomes');
+await upsert('finance_budgets',      finance_budgets(),      'finance_budgets');
+await upsert('examinations',         examinations(),         'examinations');
+await upsert('exam_marks',           exam_marks(),           'exam_marks');
+await upsert('result_cards',         result_cards(),         'result_cards');
+await upsert('deleted_result_cards', deleted_result_cards(), 'deleted_result_cards');
+await upsert('timetable',            timetable(),            'timetable');
+await upsert('events',               events(),               'events');
+await upsert('messages',             messages(),             'messages');
+await upsert('complaints',           complaints(),           'complaints');
+await upsert('leave_requests',       leave_requests(),       'leave_requests');
+await upsert('payrolls',             payrolls(),             'payrolls');
+await upsert('deleted_students',     deleted_students(),     'deleted_students');
+await upsert('deleted_users',        deleted_users(),        'deleted_users');
+await upsert('document_logs',        document_logs(),        'document_logs');
+await upsert('deleted_documents',    deleted_documents(),    'deleted_documents');
 await upsert('archived_sessions',  archived_sessions(),  'archived_sessions');
 await upsert('audit_logs',         audit_logs(),         'audit_logs');
 

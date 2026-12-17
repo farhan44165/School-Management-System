@@ -28,6 +28,11 @@ export function monthKarachiKey(dateObj = new Date()) {
   return `${p.year}-${p.month}`;
 }
 
+export function timeKarachiHM(dateObj = new Date()) {
+  const p = extractKarachiParts(dateObj);
+  return `${p.hour}:${p.minute}`;
+}
+
 export function timestampKarachi(dateObj = new Date()) {
   const p = extractKarachiParts(dateObj);
   return `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute}:${p.second} PKT`;

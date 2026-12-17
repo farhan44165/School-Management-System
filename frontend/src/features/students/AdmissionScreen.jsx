@@ -52,6 +52,14 @@ export default function AdmissionScreen() {
     }
   }, [admRes, customAdmEnabled]);
 
+  useEffect(() => {
+    if (!classes.length) return;
+    if (!classes.some((c) => c.id === form.classId)) {
+      const first = classes[0];
+      setForm((p) => ({ ...p, classId: first.id, section: first.sections?.[0] || 'A' }));
+    }
+  }, [classes, form.classId]);
+
   const selectedClass = classes.find((c) => c.id === form.classId);
   const availableSections = selectedClass?.sections || ['A'];
 

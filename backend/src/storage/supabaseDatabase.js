@@ -45,10 +45,11 @@ async function hydrate() {
   const [
     metaRows, settingsRows, users, academicSessions, classes, subjects,
     staff, students, attendance, studentAttendance, feeStructures,
-    feeInvoices, feePayments, financeExpenses, financeIncomes,
+    feeInvoices, feePayments, financeExpenses, financeIncomes, financeBudgets,
     examinations, examMarks, timetable, events, messages, complaints,
     leaveRequests, payrolls, deletedStudents, deletedUsers,
-    auditLogs, resultCards, archivedSessions, documentLogs,
+    auditLogs, resultCards, deletedResultCards, archivedSessions,
+    documentLogs, deletedDocuments,
   ] = await Promise.all([
     fetchAll('meta'),
     fetchAll('settings'),
@@ -65,6 +66,7 @@ async function hydrate() {
     fetchAll('fee_payments'),
     fetchAll('finance_expenses'),
     fetchAll('finance_incomes'),
+    fetchAll('finance_budgets'),
     fetchAll('examinations'),
     fetchAll('exam_marks'),
     fetchAll('timetable'),
@@ -77,8 +79,10 @@ async function hydrate() {
     fetchAll('deleted_users'),
     fetchAll('audit_logs', '*', { col: 'timestamp', asc: false }),
     fetchAll('result_cards'),
+    fetchAll('deleted_result_cards'),
     fetchAll('archived_sessions'),
     fetchAll('document_logs'),
+    fetchAll('deleted_documents'),
   ]);
 
   const meta = metaRows[0] || {};
@@ -112,6 +116,7 @@ async function hydrate() {
       timezone:            settings.timezone           || 'Asia/Karachi',
       dateFormat:          settings.date_format        || 'DD-MM-YYYY',
       activeSessionId:     settings.active_session_id  || null,
+      timetableSlots:      settings.timetable_slots    || [],
       feeSettings:         settings.fee_settings       || {},
       attendanceSettings:  settings.attendance_settings || {},
       gradingRules:        settings.grading_rules      || [],
@@ -131,7 +136,7 @@ async function hydrate() {
       expenses:          financeExpenses.map(mapExpense),
       incomes:           financeIncomes.map(mapIncome),
       expenseCategories: ['Utilities', 'Maintenance', 'Salaries', 'Supplies', 'Events', 'Other'],
-      budgets:           [],
+      budgets:           financeBudgets.map(mapBudget),
     },
     examinations:     examinations.map(mapExam),
     examMarks:        examMarks.map(mapExamMark),
@@ -146,10 +151,10 @@ async function hydrate() {
     auditLogs:        auditLogs.map(mapAuditLog),
     resultCards:      resultCards.map(mapResultCard),
     savedResultCards: resultCards.map(mapResultCard),
-    deletedResultCards: [],
+    deletedResultCards: deletedResultCards.map(mapDeletedResultCard),
     archivedSessions: archivedSessions.map(mapArchivedSession),
     documentLogs:     documentLogs.map(mapDocumentLog),
-    deletedDocuments: [],
+    deletedDocuments: deletedDocuments.map(mapDeletedDocument),
   };
 }
 
@@ -404,10 +409,33 @@ const mapAuditLog = (r) => ({
   meta: r.meta || null,
 });
 
+const mapBudget = (r) => ({
+  id: r.id, month: r.month || '',
+  category: r.category || '', allocated: Number(r.allocated) || 0,
+});
+
 const mapResultCard = (r) => ({
   id: r.id, examId: r.exam_id || null,
   studentId: r.student_id || null,
   ...(r.data || {}), createdAt: r.created_at || '',
+});
+
+const mapDeletedResultCard = (r) => ({
+  ...(r.data || {}),
+  id: r.id,
+  examId: r.exam_id || r.data?.examId || null,
+  studentId: r.student_id || r.data?.studentId || null,
+  deletedAt: r.deleted_at || r.data?.deletedAt || '',
+  deletedBy: r.deleted_by || r.data?.deletedBy || '',
+  deletedByRole: r.deleted_by_role || r.data?.deletedByRole || '',
+});
+
+const mapDeletedDocument = (r) => ({
+  ...(r.data || {}),
+  id: r.id,
+  deletedAt: r.deleted_at || r.data?.deletedAt || '',
+  deletedBy: r.deleted_by || r.data?.deletedBy || '',
+  deletedByRole: r.deleted_by_role || r.data?.deletedByRole || '',
 });
 
 const mapArchivedSession = (r) => ({
@@ -450,7 +478,7 @@ async function persistMeta(meta) {
     last_auto_billing_month: meta.lastAutoBillingMonth || null,
     last_auto_payroll_month: meta.lastAutoPayrollMonth || null,
   }], { onConflict: 'id' });
-  if (error) console.error('[supabaseDb] persist meta:', error.message);
+  if (error) sbErr('meta.upsert', error);
 }
 
 async function persistSettings(s) {
@@ -463,10 +491,11 @@ async function persistSettings(s) {
     logo_url: s.logoUrl, currency: s.currency,
     currency_symbol: s.currencySymbol, timezone: s.timezone,
     date_format: s.dateFormat, active_session_id: s.activeSessionId,
+    timetable_slots: s.timetableSlots || [],
     fee_settings: s.feeSettings, attendance_settings: s.attendanceSettings,
     grading_rules: s.gradingRules,
   }], { onConflict: 'id' });
-  if (error) console.error('[supabaseDb] persist settings:', error.message);
+  if (error) sbErr('settings.upsert', error);
 }
 
 // Generic upsert (batched in chunks of 500 so large updates never hit payload limits)
@@ -476,14 +505,14 @@ async function up(table, rows) {
   for (let i = 0; i < rows.length; i += CHUNK) {
     const slice = rows.slice(i, i + CHUNK);
     const { error } = await supabase.from(table).upsert(slice, { onConflict: 'id' });
-    if (error) console.error(`[supabaseDb] upsert ${table}:`, error.message);
+    if (error) sbErr(`${table}.upsert`, error);
   }
 }
 
 // Generic delete
 async function del(table, id) {
   const { error } = await supabase.from(table).delete().eq('id', id);
-  if (error) console.error(`[supabaseDb] delete ${table}:`, error.message);
+  if (error) sbErr(`${table}.delete`, error);
 }
 
 // ─── Diff engine: compare prev and next state, persist only changes ───────────
@@ -658,6 +687,13 @@ async function persistDiff(prev, next) {
     notes: r.notes || '',
   }));
 
+  diffArray(prev.finance.budgets || [], next.finance.budgets || [], 'finance_budgets', r => ({
+    id: r.id,
+    month: r.month || '',
+    category: r.category || '',
+    allocated: Number(r.allocated) || 0,
+  }));
+
   diffArray(prev.examinations, next.examinations, 'examinations', r => ({
     id: r.id, title: r.title, class_id: r.classId || null,
     session_id: r.sessionId || null,
@@ -790,6 +826,21 @@ async function persistDiff(prev, next) {
     })
   );
 
+  diffArray(
+    prev.deletedResultCards || [],
+    next.deletedResultCards || [],
+    'deleted_result_cards',
+    r => ({
+      id: r.id,
+      exam_id: r.examId || null,
+      student_id: r.studentId || null,
+      deleted_at: r.deletedAt || '',
+      deleted_by: r.deletedBy || '',
+      deleted_by_role: r.deletedByRole || '',
+      data: r,
+    })
+  );
+
   diffArray(prev.archivedSessions, next.archivedSessions, 'archived_sessions', r => ({
     id: r.id, archived_at: r.archivedAt || '',
     source_session_id: r.sourceSessionId || '',
@@ -804,11 +855,41 @@ async function persistDiff(prev, next) {
   }));
 
   diffArray(prev.documentLogs, next.documentLogs, 'document_logs', r => ({
-    id: r.id, type: r.docType || '', description: r.docTitle || '',
-    reference: r.certNo || '',
+    id: r.id,
+    type: r.docType || r.type || '',
+    doc_type: r.docType || r.type || '',
+    doc_title: r.docTitle || r.description || '',
+    cert_no: r.certNo || r.reference || '',
+    student_id: r.studentId || '',
+    student_name: r.studentName || '',
+    admission_no: r.admissionNo || '',
+    class_id: r.classId || '',
+    class_name: r.className || '',
+    section: r.section || '',
+    cert_fields: r.certFields || null,
+    invoice_id: r.invoiceId || '',
+    issued_by: r.issuedBy || r.createdBy || '',
+    issued_by_role: r.issuedByRole || '',
+    issued_at: r.issuedAt || r.createdAt || '',
+    reference: r.certNo || r.reference || '',
+    description: r.docTitle || r.description || '',
     url: r.url || '',
-    created_by: r.issuedBy || '', created_at: r.issuedAt || '',
+    created_by: r.issuedBy || r.createdBy || '',
+    created_at: r.issuedAt || r.createdAt || '',
   }));
+
+  diffArray(
+    prev.deletedDocuments || [],
+    next.deletedDocuments || [],
+    'deleted_documents',
+    r => ({
+      id: r.id,
+      deleted_at: r.deletedAt || '',
+      deleted_by: r.deletedBy || '',
+      deleted_by_role: r.deletedByRole || '',
+      data: r,
+    })
+  );
 
   await Promise.all(tasks);
 }

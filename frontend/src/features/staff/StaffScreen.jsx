@@ -164,7 +164,7 @@ export default function StaffScreen() {
                 </tr>
               ))}
               {payrolls.length === 0 && (
-                <tr><td colSpan={10} className="py-8 text-center text-slate-400">No salary slips have been issued yet.</td></tr>
+                <tr><td colSpan={9} className="py-8 text-center text-slate-400">No salary slips have been issued yet.</td></tr>
               )}
             </tbody>
           </table>
@@ -296,8 +296,10 @@ export default function StaffScreen() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await generatePayroll({ month, staffId: h.staffId, includeOnLeave: true, status: 'Pending' }).unwrap();
-                      dispatch(pushToast({ message: `Released salary slip for ${h.staffName}.` }));
+                      try {
+                        await generatePayroll({ month, staffId: h.staffId, includeOnLeave: true, status: 'Pending' }).unwrap();
+                        dispatch(pushToast({ message: `Released salary slip for ${h.staffName}.` }));
+                      } catch {}
                     }}
                     className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-md text-[11px] font-semibold shrink-0"
                   >
@@ -344,8 +346,10 @@ export default function StaffScreen() {
               </div>
               <button
                 onClick={async () => {
-                  const r = await generatePayroll({ month, paymentMethod: payMethod, status: initPayrollStatus }).unwrap();
-                  dispatch(pushToast({ message: `Generated ${r.data.created} salary record(s) for ${month} (${initPayrollStatus}).` }));
+                  try {
+                    const r = await generatePayroll({ month, paymentMethod: payMethod, status: initPayrollStatus }).unwrap();
+                    dispatch(pushToast({ message: `Generated ${r.data.created} salary record(s) for ${month} (${initPayrollStatus}).` }));
+                  } catch {}
                 }}
                 className="w-full px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg transition-colors"
               >
@@ -376,8 +380,10 @@ export default function StaffScreen() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const r = await bulkUpdatePayrollStatus({ month, status: 'Paid' }).unwrap();
-                      dispatch(pushToast({ message: `Marked ${r.data.updated} slip(s) as Paid.` }));
+                      try {
+                        const r = await bulkUpdatePayrollStatus({ month, status: 'Paid' }).unwrap();
+                        dispatch(pushToast({ message: `Marked ${r.data.updated} slip(s) as Paid.` }));
+                      } catch {}
                     }}
                     className="px-2.5 py-1 rounded-lg bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100 font-semibold inline-flex items-center gap-1"
                   >
@@ -386,8 +392,10 @@ export default function StaffScreen() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const r = await bulkUpdatePayrollStatus({ month, status: 'Delivered' }).unwrap();
-                      dispatch(pushToast({ message: `Marked ${r.data.updated} slip(s) as Delivered.` }));
+                      try {
+                        const r = await bulkUpdatePayrollStatus({ month, status: 'Delivered' }).unwrap();
+                        dispatch(pushToast({ message: `Marked ${r.data.updated} slip(s) as Delivered.` }));
+                      } catch {}
                     }}
                     className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-semibold inline-flex items-center gap-1"
                   >

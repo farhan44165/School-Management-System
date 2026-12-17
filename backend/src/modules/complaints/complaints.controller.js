@@ -1,6 +1,6 @@
-﻿import { USER_ROLES } from '../../config/env.js';
+import { USER_ROLES } from '../../config/env.js';
 import { db } from '../../storage/db.js';
-import { timestampKarachi, uid } from '../../utils/dateKarachi.js';
+import { timestampKarachi, todayKarachiISO, uid } from '../../utils/dateKarachi.js';
 import { hasText } from '../../utils/inputCheck.js';
 
 const VALID_STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed'];
@@ -98,8 +98,14 @@ export async function createComplaint(req, res, next) {
     const nowTs = timestampKarachi();
     const created = await db.commit((draft) => {
       if (!Array.isArray(draft.complaints)) draft.complaints = [];
-      const seq = draft.complaints.length + 1;
-      const ticketNo = `CMP-${new Date().getFullYear()}-${String(seq).padStart(3, '0')}`;
+      const yr = todayKarachiISO().slice(0, 4);
+      let maxSeq = 0;
+      for (const c of draft.complaints) {
+        const m = String(c.ticketNo || '').match(/^CMP-\d{4}-(\d+)$/i);
+        if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10));
+      }
+      const seq = maxSeq + 1;
+      const ticketNo = `CMP-${yr}-${String(seq).padStart(3, '0')}`;
       const rec = {
         id: uid('cmp'),
         ticketNo,

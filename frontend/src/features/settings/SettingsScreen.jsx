@@ -58,14 +58,19 @@ export default function SettingsScreen() {
   }, [setRes]);
 
   const exportJson = async () => {
-    const res = await fetch('/api/settings/backups/export-current', { headers: { Authorization: `Bearer ${token}` } });
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'school-data-backup.json';
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const res = await fetch('/api/settings/backups/export-current', { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error('Failed to export backup.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'school-data-backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      dispatch(pushToast({ type: 'error', message: err?.message || 'Backup download failed.' }));
+    }
   };
 
   return (
@@ -127,13 +132,13 @@ export default function SettingsScreen() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div><label className="block text-[11px] text-slate-500 mb-1">School Name</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.schoolName} onChange={(e) => setForm({ ...form, schoolName: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
-            <div><label className="block text-[11px] text-slate-500 mb-1">Registration No</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.registrationNo} onChange={(e) => setForm({ ...form, registrationNo: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
-            <div><label className="block text-[11px] text-slate-500 mb-1">Phone</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
-            <div><label className="block text-[11px] text-slate-500 mb-1">Email</label><input type="email" disabled={!isPrincipalOrAdmin} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
-            <div><label className="block text-[11px] text-slate-500 mb-1">City</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
-            <div><label className="block text-[11px] text-slate-500 mb-1">Tagline</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
-            <div className="sm:col-span-3"><label className="block text-[11px] text-slate-500 mb-1">Full Address</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
+            <div><label className="block text-[11px] text-slate-500 mb-1">School Name</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.schoolName || ''} onChange={(e) => setForm({ ...form, schoolName: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
+            <div><label className="block text-[11px] text-slate-500 mb-1">Registration No</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.registrationNo || ''} onChange={(e) => setForm({ ...form, registrationNo: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
+            <div><label className="block text-[11px] text-slate-500 mb-1">Phone</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.phone || ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
+            <div><label className="block text-[11px] text-slate-500 mb-1">Email</label><input type="email" disabled={!isPrincipalOrAdmin} value={form.email || ''} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
+            <div><label className="block text-[11px] text-slate-500 mb-1">City</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.city || ''} onChange={(e) => setForm({ ...form, city: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
+            <div><label className="block text-[11px] text-slate-500 mb-1">Tagline</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.tagline || ''} onChange={(e) => setForm({ ...form, tagline: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
+            <div className="sm:col-span-3"><label className="block text-[11px] text-slate-500 mb-1">Full Address</label><input type="text" disabled={!isPrincipalOrAdmin} value={form.address || ''} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full px-3 py-2 border rounded-lg" /></div>
           </div>
           {isPrincipalOrAdmin && <div className="flex justify-end"><button type="submit" disabled={savingSettings} className="px-5 py-2 bg-primary-600 text-white font-semibold rounded-lg">{savingSettings ? 'Saving...' : 'Save Settings'}</button></div>}
         </form>
@@ -335,6 +340,7 @@ export default function SettingsScreen() {
                   className="hidden"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
+                    e.target.value = '';
                     if (!f) return;
                     try {
                       const parsed = JSON.parse(await f.text());

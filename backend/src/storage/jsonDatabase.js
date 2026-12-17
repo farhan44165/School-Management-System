@@ -120,12 +120,13 @@ const OPTIONAL_ARRAY_KEYS = [
   'documentLogs',
   'deletedDocuments',
   'resultCards',
+  'savedResultCards',
   'deletedResultCards',
   'leaveRequests',
   'payrolls',
 ];
 
-function normalizeDatabaseCollections(state) {
+export function normalizeDatabaseCollections(state) {
   for (const key of OPTIONAL_ARRAY_KEYS) {
     if (!Array.isArray(state[key])) state[key] = [];
   }

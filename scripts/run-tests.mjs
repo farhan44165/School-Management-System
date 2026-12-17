@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sms-test-'));
 const result = spawnSync(process.execPath, [path.join(root, 'tests', 'integration.test.js')], {
   stdio: 'inherit',
-  env: { ...process.env, SMS_DATA_DIR: tmp },
+  env: { ...process.env, NODE_ENV: 'test', SMS_DATA_DIR: tmp },
 });
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(result.status ?? 1);

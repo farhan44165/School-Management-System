@@ -178,7 +178,7 @@ export default function RecordsScreen() {
             <>
               <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} className="px-3 py-2 border rounded-lg bg-white">
                 <option value="">All Modules</option>
-                {['Students', 'Records', 'Academics', 'Attendance', 'Fees', 'Finance', 'Staff', 'Exams', 'Communication', 'Users', 'Settings'].map((m) => (
+                {['Auth', 'Students', 'Records', 'Academics', 'Attendance', 'Fees', 'Finance', 'Staff', 'Examinations', 'Timetable', 'Events', 'Documents', 'Communication', 'Complaints', 'Users', 'Settings'].map((m) => (
                   <option key={m} value={m}>{m}</option>
                 ))}
               </select>
@@ -191,7 +191,7 @@ export default function RecordsScreen() {
                     Module: l.module,
                     Action: l.action,
                     User: l.userName,
-                    Role: l.userRole,
+                    Role: l.role,
                     Details: l.details,
                   })));
                   dispatch(pushToast({ message: `Exported ${auditLogs.length} audit event(s).` }));
@@ -324,7 +324,41 @@ export default function RecordsScreen() {
             </tbody>
           </table>
         </div>
-      ) : (
+      ) : tab === 'sessions' ? (
+        <div className="bg-white border rounded-xl shadow-sm overflow-x-auto text-xs">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="bg-slate-50 border-b text-slate-500 text-[11px] uppercase whitespace-nowrap">
+                <th className="py-3 px-4">Archived At</th>
+                <th className="py-3 px-4">Source Session</th>
+                <th className="py-3 px-4">Source Class &amp; Section</th>
+                <th className="py-3 px-4">Promoted / Graduated To</th>
+                <th className="py-3 px-4">Students</th>
+                <th className="py-3 px-4">Promoted By</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {archivedSessions.map((a) => (
+                <tr key={a.id} className="hover:bg-slate-50">
+                  <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">{a.archivedAt}</td>
+                  <td className="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">{a.sourceSessionName || '-'}</td>
+                  <td className="py-3 px-4 whitespace-nowrap">{a.sourceClassName} — Sec {a.sourceSection}</td>
+                  <td className="py-3 px-4 font-semibold text-primary-700">{a.targetLabel}</td>
+                  <td className="py-3 px-4 font-mono font-bold">{a.studentCount ?? (a.students || []).length}</td>
+                  <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{a.promotedBy || '-'}</td>
+                </tr>
+              ))}
+              {archivedSessions.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                    No archived session promotions yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : tab === 'history' ? (
         <div className="bg-white border rounded-xl shadow-sm overflow-x-auto text-xs">
           <table className="w-full text-left">
             <thead>
@@ -352,7 +386,7 @@ export default function RecordsScreen() {
             </tbody>
           </table>
         </div>
-      )}
+      ) : null}
 
       {tab === 'deletedDocs' && !isLoading && (
         <div className="space-y-5">

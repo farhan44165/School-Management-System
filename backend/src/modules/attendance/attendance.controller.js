@@ -1,23 +1,50 @@
-﻿import bcrypt from 'bcryptjs';
+import bcrypt from 'bcryptjs';
 import { ATTENDANCE_CODES, USER_ROLES } from '../../config/env.js';
 import { db } from '../../storage/db.js';
-import { timestampKarachi, todayKarachiISO, uid } from '../../utils/dateKarachi.js';
+import { timeKarachiHM, timestampKarachi, todayKarachiISO, uid } from '../../utils/dateKarachi.js';
 import { validISODate } from '../../utils/inputCheck.js';
+
+function extractHMFromTimestamp(ts) {
+  const m = String(ts || '').match(/\b(\d{1,2}:\d{2})(?::\d{2})?\b/);
+  if (!m) return '';
+  const [h, min] = m[1].split(':');
+  return `${String(Number(h)).padStart(2, '0')}:${min}`;
+}
+
+function normalizeHMInput(val) {
+  if (typeof val !== 'string') return '';
+  const m = val.trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!m) return '';
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h < 0 || h > 23 || min < 0 || min > 59) return '';
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
 
 export function listAttendance(req, res) {
   const { date, startDate, endDate, targetId, status } = req.query;
   const state = db.read();
   const stfMap = Object.fromEntries(state.staff.map((s) => [s.id, s]));
+  const usrMap = Object.fromEntries((state.users || []).map((u) => [u.id, u.name]));
 
   let list = state.attendance
     .filter((a) => a.type === 'staff')
-    .map((a) => ({
-      ...a,
-      staffName: stfMap[a.targetId]?.name || a.targetId,
-      employeeCode: stfMap[a.targetId]?.employeeCode || '',
-      designation: stfMap[a.targetId]?.designation || '',
-      department: stfMap[a.targetId]?.department || '',
-    }));
+    .map((a) => {
+      const stf = stfMap[a.targetId];
+      const isWorking = a.status === 'Present' || a.status === 'Late';
+      const resolvedIn = isWorking ? a.inTime || extractHMFromTimestamp(a.updatedAt) : '';
+      return {
+        ...a,
+        inTime: resolvedIn,
+        staffName: stf?.name || a.targetId,
+        employeeCode: stf?.employeeCode || '',
+        designation: stf?.designation || '',
+        department: stf?.department || '',
+        phone: stf?.phone || '',
+        photoUrl: stf?.photoUrl || '',
+        markedByName: a.markedByName || usrMap[a.markedBy] || '',
+      };
+    });
 
   if (date) list = list.filter((a) => a.date === date);
   if (startDate) list = list.filter((a) => a.date >= startDate);
@@ -36,9 +63,13 @@ export function listAttendance(req, res) {
 export async function markAttendance(req, res, next) {
   try {
     const { date, records = [], password = '' } = req.body || {};
-    const targetDate = date || todayKarachiISO();
+    const todayIso = todayKarachiISO();
+    const targetDate = date || todayIso;
     if (!validISODate(targetDate) || !Array.isArray(records) || !records.length) {
       return res.status(400).json({ success: false, message: 'Valid date and staff attendance records are required.' });
+    }
+    if (targetDate > todayIso) {
+      return res.status(400).json({ success: false, message: 'Cannot mark staff attendance for a future date.' });
     }
     for (const r of records) {
       if (!r.targetId || !ATTENDANCE_CODES.includes(r.status)) {
@@ -50,8 +81,10 @@ export async function markAttendance(req, res, next) {
     const isModifyingExisting = records.some((rec) => {
       const existing = state.attendance.find((a) => a.type === 'staff' && a.date === targetDate && a.targetId === rec.targetId);
       if (!existing) return false;
-      const inChanged = rec.inTime !== undefined && (existing.inTime || '') !== (rec.inTime || '');
-      const outChanged = rec.outTime !== undefined && (existing.outTime || '') !== (rec.outTime || '');
+      const isWorking = rec.status === 'Present' || rec.status === 'Late';
+      const explicitIn = normalizeHMInput(rec.inTime);
+      const inChanged = isWorking && rec.inTime !== undefined && explicitIn !== '' && (normalizeHMInput(existing.inTime) || extractHMFromTimestamp(existing.updatedAt)) !== explicitIn;
+      const outChanged = rec.outTime !== undefined && (normalizeHMInput(existing.outTime) || '') !== (normalizeHMInput(rec.outTime) || '');
       return existing.status !== rec.status || (existing.remarks || '') !== (rec.remarks || '') || inChanged || outChanged;
     });
 
@@ -73,14 +106,24 @@ export async function markAttendance(req, res, next) {
       }
     }
 
-    const nowTs = timestampKarachi();
+    const now = new Date();
+    const nowTs = timestampKarachi(now);
+    const defaultTime = timeKarachiHM(now);
+
     const summary = await db.commit((draft) => {
       let created = 0;
       let corrected = 0;
       for (const rec of records) {
         const existing = draft.attendance.find((a) => a.type === 'staff' && a.date === targetDate && a.targetId === rec.targetId);
-        const nextIn = rec.inTime !== undefined ? String(rec.inTime || '').trim() : (existing?.inTime || (rec.status === 'Present' || rec.status === 'Late' ? '08:00' : ''));
-        const nextOut = rec.outTime !== undefined ? String(rec.outTime || '').trim() : (existing?.outTime || (rec.status === 'Present' || rec.status === 'Late' ? '14:00' : ''));
+        const isWorking = rec.status === 'Present' || rec.status === 'Late';
+        const explicitIn = normalizeHMInput(rec.inTime);
+        const explicitOut = rec.outTime !== undefined ? normalizeHMInput(rec.outTime) : '';
+        const wasWorking = existing && (existing.status === 'Present' || existing.status === 'Late');
+        const preservedIn = wasWorking ? (normalizeHMInput(existing.inTime) || extractHMFromTimestamp(existing.updatedAt) || defaultTime) : defaultTime;
+        const nextIn = isWorking ? (explicitIn || preservedIn) : '';
+        const nextOut = isWorking
+          ? (rec.outTime !== undefined ? explicitOut : (normalizeHMInput(existing?.outTime) || ''))
+          : '';
         if (existing) {
           const changed =
             existing.status !== rec.status ||
@@ -134,9 +177,10 @@ export async function markAttendance(req, res, next) {
 }
 
 export function attendanceReport(req, res) {
-  const { startDate, endDate } = req.query;
+  const { startDate, endDate, month } = req.query;
   const state = db.read();
   let rows = state.attendance.filter((a) => a.type === 'staff');
+  if (month) rows = rows.filter((a) => (a.date || '').startsWith(month));
   if (startDate) rows = rows.filter((a) => a.date >= startDate);
   if (endDate) rows = rows.filter((a) => a.date <= endDate);
 
@@ -153,12 +197,40 @@ export function attendanceReport(req, res) {
 
   const map = {};
   for (const s of staffScope) {
-    map[s.id] = { targetId: s.id, Present: 0, Absent: 0, Late: 0, Leave: 0, total: 0 };
+    map[s.id] = {
+      targetId: s.id,
+      Present: 0,
+      Absent: 0,
+      Late: 0,
+      Leave: 0,
+      total: 0,
+      daily: {},
+      dailyDetails: {},
+    };
   }
   for (const r of rows) {
-    if (!map[r.targetId]) map[r.targetId] = { targetId: r.targetId, Present: 0, Absent: 0, Late: 0, Leave: 0, total: 0 };
+    if (!map[r.targetId]) {
+      map[r.targetId] = {
+        targetId: r.targetId,
+        Present: 0,
+        Absent: 0,
+        Late: 0,
+        Leave: 0,
+        total: 0,
+        daily: {},
+        dailyDetails: {},
+      };
+    }
     map[r.targetId][r.status] = (map[r.targetId][r.status] || 0) + 1;
     map[r.targetId].total += 1;
+    map[r.targetId].daily[r.date] = r.status;
+    const isWorking = r.status === 'Present' || r.status === 'Late';
+    map[r.targetId].dailyDetails[r.date] = {
+      status: r.status,
+      inTime: isWorking ? r.inTime || extractHMFromTimestamp(r.updatedAt) : '',
+      outTime: isWorking ? r.outTime || '' : '',
+      remarks: r.remarks || '',
+    };
   }
   const people = Object.fromEntries(state.staff.map((p) => [p.id, p]));
 
@@ -169,9 +241,13 @@ export function attendanceReport(req, res) {
       name: p?.name || item.targetId,
       code: p?.employeeCode || '',
       designation: p?.designation || '',
+      department: p?.department || '',
+      phone: p?.phone || '',
+      photoUrl: p?.photoUrl || '',
       attendanceRate: item.total ? Math.round(((item.Present + item.Late) / item.total) * 100) : 0,
     };
   });
+  report.sort((a, b) => (a.code || '').localeCompare(b.code || ''));
   res.json({ success: true, data: report });
 }
 
@@ -189,23 +265,22 @@ export async function selfCheckAttendance(req, res, next) {
       return res.status(404).json({ success: false, message: 'No linked staff profile found for your account.' });
     }
     const targetDate = todayKarachiISO();
-    const nowTime = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Karachi',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(new Date());
-    const nowTs = timestampKarachi();
+    const now = new Date();
+    const nowTime = timeKarachiHM(now);
+    const nowTs = timestampKarachi(now);
 
     const record = await db.commit((draft) => {
       let existing = draft.attendance.find((a) => a.type === 'staff' && a.date === targetDate && a.targetId === staffRec.id);
       if (action === 'checkin') {
         const start = draft.settings?.attendanceSettings?.schoolStartTime || '08:00';
-        const threshold = Number(draft.settings?.attendanceSettings?.lateThresholdMinutes ?? 15);
-        const [sh, sm] = start.split(':').map(Number);
+        const thresholdRaw = Number(draft.settings?.attendanceSettings?.lateThresholdMinutes ?? 15);
+        const threshold = Number.isFinite(thresholdRaw) && thresholdRaw >= 0 ? thresholdRaw : 15;
+        const [shRaw, smRaw] = String(start).split(':').map(Number);
+        const sh = Number.isFinite(shRaw) ? shRaw : 8;
+        const sm = Number.isFinite(smRaw) ? smRaw : 0;
         const [nh, nm] = nowTime.split(':').map(Number);
         const cutoffTotal = sh * 60 + sm + threshold;
-        const cutoffStr = `${String(Math.floor(cutoffTotal / 60)).padStart(2, '0')}:${String(cutoffTotal % 60).padStart(2, '0')}`;
+        const cutoffStr = `${String(Math.floor(cutoffTotal / 60) % 24).padStart(2, '0')}:${String(cutoffTotal % 60).padStart(2, '0')}`;
         const isLate = (nh * 60 + nm) > cutoffTotal;
         const status = isLate ? 'Late' : 'Present';
         const userReason = String(selfReason).trim();

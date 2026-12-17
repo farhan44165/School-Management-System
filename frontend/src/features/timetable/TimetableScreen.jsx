@@ -37,7 +37,10 @@ export default function TimetableScreen() {
   const canManageTimetable = isPrincipalOrAdmin || isOfficeStaff;
 
   const [viewMode, setViewMode] = useState(isTeacher ? 'teacher' : 'class');
-  const [layoutMode, setLayoutMode] = useState('daily'); // 'daily' | 'periods-rows' | 'days-rows'
+  const [layoutMode, setLayoutMode] = useState('daily'); // 'daily' | 'weekly'
+  const [gridOrientation, setGridOrientation] = useState('periods-rows'); // 'periods-rows' | 'days-rows'
+  const toggleGridOrientation = () =>
+    setGridOrientation((prev) => (prev === 'periods-rows' ? 'days-rows' : 'periods-rows'));
   const [selectedDay, setSelectedDay] = useState(getTodayDayName);
   const [selectedClassSection, setSelectedClassSection] = useState(null); // { classId, section } | null
   const [selectedTeacherId, setSelectedTeacherId] = useState(''); // string | ''
@@ -201,6 +204,9 @@ export default function TimetableScreen() {
     const tid = viewMode === 'teacher' && selectedTeacherId
       ? selectedTeacherId
       : (teachers[0]?.id || form.teacherId);
+    const subId = subjects.some((s) => s.id === form.subjectId)
+      ? form.subjectId
+      : (subjects[0]?.id || form.subjectId);
     const clsObj = classes.find((c) => c.id === cid);
     const defaultRoom = `Room ${clsObj?.name?.replace(/\D+/g, '') || '1'}${sec}`;
     setSlotError('');
@@ -209,6 +215,7 @@ export default function TimetableScreen() {
       ...p,
       classId: cid,
       section: sec,
+      subjectId: subId,
       teacherId: tid,
       day,
       startTime: cfg?.startTime || p.startTime,
@@ -314,14 +321,26 @@ export default function TimetableScreen() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setLayoutMode((m) => (m === 'periods-rows' ? 'days-rows' : 'periods-rows'))}
-                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md inline-flex items-center gap-1 transition-colors ${layoutMode !== 'daily' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-                    title="Weekly grid (click again to swap rows/columns)"
+                    onClick={() => setLayoutMode('weekly')}
+                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${layoutMode === 'weekly' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
                   >
-                    <ArrowLeftRight className="w-3.5 h-3.5" />
-                    {layoutMode === 'days-rows' ? 'Grid (Days)' : 'Weekly Grid'}
+                    Weekly Grid
                   </button>
                 </div>
+                {layoutMode === 'weekly' && (
+                  <button
+                    type="button"
+                    onClick={toggleGridOrientation}
+                    className="px-3 py-2 bg-white border border-slate-300 hover:bg-primary-50 hover:border-primary-300 text-slate-700 hover:text-primary-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors"
+                    title="Swap timetable rows and columns"
+                  >
+                    <ArrowLeftRight className="w-3.5 h-3.5 text-primary-600" />
+                    Rows ↔ Columns
+                    <span className="hidden sm:inline text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                      {gridOrientation === 'periods-rows' ? 'Periods × Days' : 'Days × Periods'}
+                    </span>
+                  </button>
+                )}
                 <button onClick={handleShare} className="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5">
                   <Share2 className="w-3.5 h-3.5" /> Share
                 </button>
@@ -714,15 +733,32 @@ export default function TimetableScreen() {
 
           {/* ── Detail Weekly Timetable Grid (shown in grid modes & always when printing) ── */}
           <div className={`print-sheet bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto text-xs ${layoutMode === 'daily' ? 'hidden print:block' : ''}`}>
-          <div className="p-3.5 border-b bg-slate-50/70 flex items-center justify-between">
+          <div className="p-3.5 border-b bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-900">{school?.schoolName || 'My School'} — Weekly Timetable ({targetTitle})</h3>
-              <p className="text-[11px] text-slate-500">Monday to Saturday · {viewMode === 'teacher' ? 'Faculty Schedule (Free periods shown)' : 'Class & Section Schedule'}</p>
+              <p className="text-[11px] text-slate-500">
+                Monday to Saturday · {viewMode === 'teacher' ? 'Faculty Schedule (Free periods shown)' : 'Class & Section Schedule'}
+                <span className="no-print">
+                  {' · '}
+                  {gridOrientation === 'periods-rows' ? 'Periods in Rows / Days in Columns' : 'Days in Rows / Periods in Columns'}
+                </span>
+              </p>
             </div>
-            <span className="text-[11px] font-semibold text-primary-700 bg-primary-50 px-2.5 py-1 rounded-full">{slots.length} Scheduled Period(s)</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleGridOrientation}
+                className="no-print px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-primary-300 hover:bg-primary-50 text-slate-700 hover:text-primary-700 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+                title={gridOrientation === 'periods-rows' ? 'Switch Days to Rows & Periods to Columns' : 'Switch Periods to Rows & Days to Columns'}
+              >
+                <ArrowLeftRight className="w-3 h-3 text-primary-600" />
+                {gridOrientation === 'periods-rows' ? 'Switch to Days Rows' : 'Switch to Periods Rows'}
+              </button>
+              <span className="text-[11px] font-semibold text-primary-700 bg-primary-50 px-2.5 py-1 rounded-full">{slots.length} Scheduled Period(s)</span>
+            </div>
           </div>
 
-          {layoutMode === 'periods-rows' ? (
+          {gridOrientation === 'periods-rows' ? (
             <table className="w-full border-collapse min-w-[820px]">
               <thead>
                 <tr className="bg-slate-50 border-b text-[11px] uppercase text-slate-500">
@@ -767,24 +803,49 @@ export default function TimetableScreen() {
             <table className="w-full border-collapse min-w-[880px]">
               <thead>
                 <tr className="bg-slate-50 border-b text-[11px] uppercase text-slate-500">
-                  <th className="py-2.5 px-3 text-left w-28 border-r">Day</th>
+                  <th className="py-2.5 px-3 text-left w-28 border-r whitespace-nowrap">Day</th>
                   {slotsConfig.map((cfg, cIdx) => (
-                    <th key={cIdx} className="py-2.5 px-2 text-center border-r last:border-r-0">
-                      <div>{cfg.label}</div>
-                      <div className="font-mono text-[10px] font-normal text-slate-400">{cfg.startTime}–{cfg.endTime}</div>
+                    <th
+                      key={cIdx}
+                      className={`py-2.5 px-2 text-center border-r last:border-r-0 whitespace-nowrap ${
+                        cfg.isBreak ? 'bg-amber-50/80 text-amber-800' : ''
+                      }`}
+                    >
+                      <div>{cfg.label || (cfg.isBreak ? 'Break' : `Period ${cIdx + 1}`)}</div>
+                      <div className={`font-mono text-[10px] font-normal ${cfg.isBreak ? 'text-amber-700' : 'text-slate-400'}`}>
+                        {cfg.startTime}–{cfg.endTime}
+                      </div>
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {DAYS.map((day) => (
+                {DAYS.map((day, dayIdx) => (
                   <tr key={day} className="hover:bg-slate-50/40">
-                    <td className="py-2.5 px-3 border-r font-bold text-slate-800 bg-slate-50/50 align-middle">{day}</td>
-                    {slotsConfig.map((cfg, cIdx) => (
-                      <td key={cIdx} className="p-1 border-r last:border-r-0 align-middle min-w-[110px]">
-                        {renderSlotCell(day, cfg)}
-                      </td>
-                    ))}
+                    <td className="py-2.5 px-3 border-r font-bold text-slate-800 bg-slate-50/50 align-middle whitespace-nowrap">{day}</td>
+                    {slotsConfig.map((cfg, cIdx) => {
+                      if (cfg.isBreak) {
+                        if (dayIdx > 0) return null;
+                        return (
+                          <td
+                            key={cIdx}
+                            rowSpan={DAYS.length}
+                            className="p-2 border-r last:border-r-0 align-middle text-center bg-amber-50/60 text-amber-700 font-bold uppercase tracking-widest text-[11px] min-w-[88px]"
+                          >
+                            <div>Recess</div>
+                            <div>Break</div>
+                            <div className="font-mono text-[10px] font-normal mt-1 tracking-normal">
+                              {cfg.startTime}–{cfg.endTime}
+                            </div>
+                          </td>
+                        );
+                      }
+                      return (
+                        <td key={cIdx} className="p-1 border-r last:border-r-0 align-middle min-w-[115px]">
+                          {renderSlotCell(day, cfg)}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>

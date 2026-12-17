@@ -1,4 +1,4 @@
-﻿import bcrypt from 'bcryptjs';
+import bcrypt from 'bcryptjs';
 import { USER_ROLES } from '../../config/env.js';
 import { db } from '../../storage/db.js';
 import { monthKarachiKey, timestampKarachi, toDDMMYYYY, todayKarachiISO, uid } from '../../utils/dateKarachi.js';
@@ -155,7 +155,7 @@ export async function createStaff(req, res, next) {
         isTeacher,
         qualification: (b.qualification || '').trim(),
         joiningDate: b.joiningDate || todayKarachiISO(),
-        basicSalary: Number(b.basicSalary) || 35000,
+        basicSalary: b.basicSalary !== undefined && b.basicSalary !== '' ? Number(b.basicSalary) : 35000,
         allowances: Number(b.allowances) || 0,
         province: b.province || 'Punjab',
         address: (b.address || '').trim(),
@@ -214,6 +214,12 @@ export async function updateStaff(req, res, next) {
     }
     if (b.phone && !validPakPhone(b.phone)) {
       return res.status(400).json({ success: false, message: 'Invalid Pakistani phone number.' });
+    }
+    if (b.secondaryPhone && !validPakPhone(b.secondaryPhone)) {
+      return res.status(400).json({ success: false, message: 'Invalid secondary Pakistani phone number.' });
+    }
+    if (b.cnic !== undefined && !validCnic(b.cnic)) {
+      return res.status(400).json({ success: false, message: 'Invalid CNIC format.' });
     }
     const existingStaff = state.staff.find((s) => s.id === id);
     const prevSnapshot = {

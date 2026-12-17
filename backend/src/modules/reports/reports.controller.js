@@ -1,4 +1,4 @@
-﻿import { USER_ROLES } from '../../config/env.js';
+import { USER_ROLES } from '../../config/env.js';
 import { db } from '../../storage/db.js';
 import { monthKarachiKey, timestampKarachi, todayKarachiISO } from '../../utils/dateKarachi.js';
 
@@ -288,10 +288,10 @@ export function getDashboard(req, res) {
   }
 
   // Always build exactly 6 monthly slots ending at the current month
+  const [curYear, curMon] = month.split('-').map(Number);
   const last6Months = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(`${month}-01`);
-    d.setMonth(d.getMonth() - (5 - i));
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const d = new Date(Date.UTC(curYear, (curMon - 1) - (5 - i), 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
   });
   const monthlyFinanceChart = last6Months.map((m) => ({
     month: m,

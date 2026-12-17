@@ -1,5 +1,5 @@
-﻿import { db } from '../../storage/db.js';
-import { validateDatabaseSchema } from '../../storage/jsonDatabase.js';
+import { db } from '../../storage/db.js';
+import { normalizeDatabaseCollections, validateDatabaseSchema } from '../../storage/jsonDatabase.js';
 import { fileStorage } from '../../services/fileStorage.js';
 
 export function getSettings(req, res) {
@@ -115,8 +115,10 @@ export async function restoreData(req, res, next) {
 
     // Supabase driver: commit the parsed payload as the new state.
     // The diff engine in persistDiff will upsert / delete accordingly.
+    const normalized = normalizeDatabaseCollections({ ...parsed });
+    if (!normalized.finance.budgets) normalized.finance.budgets = [];
     await db.commit((draft) => {
-      Object.assign(draft, parsed);
+      Object.assign(draft, normalized);
       db.appendAudit(draft, {
         user: req.user,
         action: 'DATA_RESTORED',

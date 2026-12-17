@@ -112,6 +112,17 @@ export default function AcademicsScreen() {
     }
   }, [sessions, sourceSession]);
 
+  useEffect(() => {
+    if (!allClasses.length) return;
+    if (!allClasses.some((c) => c.id === selectedClass)) {
+      setSelectedClass(allClasses[0].id);
+    }
+    if (targetClass !== 'ALUMNI' && !allClasses.some((c) => c.id === targetClass)) {
+      const fallback = allClasses[1]?.id || allClasses[0].id;
+      setTargetClass(fallback);
+    }
+  }, [allClasses, selectedClass, targetClass]);
+
   const handleOpenClass = (cls) => {
     setOpenClassId(cls.id);
     setOpenSection('ALL');

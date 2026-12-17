@@ -7,7 +7,7 @@ import { fileStorage } from '../../services/fileStorage.js';
 const nextAdmFormat = (seq) => `IPG-${todayKarachiISO().slice(0, 4)}-${String(seq).padStart(3, '0')}`;
 
 function computeNextSeq(state) {
-  const yr = new Date().getFullYear();
+  const yr = todayKarachiISO().slice(0, 4);
   const prefix = `IPG-${yr}-`;
   let maxSeq = (state.meta?.nextAdmissionSeq || 1) - 1;
   const all = [...(state.students || []), ...(state.deletedStudents || [])];

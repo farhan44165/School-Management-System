@@ -1,7 +1,16 @@
-﻿import { USER_ROLES } from '../../config/env.js';
+import { USER_ROLES } from '../../config/env.js';
 import { db } from '../../storage/db.js';
 import { timestampKarachi, uid } from '../../utils/dateKarachi.js';
 import { hasText } from '../../utils/inputCheck.js';
+
+function parseSortableTime(val) {
+  if (!val) return 0;
+  const iso = Date.parse(val);
+  if (!Number.isNaN(iso)) return iso;
+  const m = String(val).match(/^(\d{2})-(\d{2})-(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/);
+  if (m) return Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6]));
+  return 0;
+}
 
 export function listMessages(req, res) {
   const { channel, search } = req.query;
@@ -19,7 +28,7 @@ export function listMessages(req, res) {
         (m.attachment?.title || '').toLowerCase().includes(q)
     );
   }
-  res.json({ success: true, data: rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)) });
+  res.json({ success: true, data: rows.sort((a, b) => parseSortableTime(b.createdAt || b.timestamp) - parseSortableTime(a.createdAt || a.timestamp)) });
 }
 
 export async function createMessage(req, res, next) {
@@ -39,7 +48,7 @@ export async function createMessage(req, res, next) {
         text: String(text || '').trim(),
         attachment: attachment && attachment.title ? attachment : null,
         timestamp: timestampKarachi(),
-        createdAt: timestampKarachi(),
+        createdAt: new Date().toISOString(),
       };
       draft.messages.push(msg);
       db.appendAudit(draft, {

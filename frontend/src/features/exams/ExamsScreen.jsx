@@ -382,7 +382,7 @@ export default function ExamsScreen() {
         title="Examinations & Date Sheets"
         subtitle={
           selectedClassObj
-            ? `${selectedClassObj.name} — Exam terms, datesheets & marks schedule`
+            ? `${selectedClassObj.name} — Exam terms & examination datesheets`
             : 'Select a class to view or manage exam datesheets'
         }
         actions={
@@ -554,7 +554,6 @@ export default function ExamsScreen() {
                 const secLabel = Array.isArray(ex.sections) && ex.sections.length > 0
                   ? `Sec ${ex.sections.join(', ')}` : 'All Sections';
                 const subjectList = ex.subjects || [];
-                const totalExamMarks = subjectList.reduce((sum, s) => sum + (Number(s.maxMarks) || 100), 0);
                 return (
                   <div key={ex.id} className="print-sheet avoid-break bg-white border border-slate-200 border-t-4 border-t-primary-600 rounded-xl shadow-sm overflow-hidden">
                     <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-slate-50/90 via-white to-primary-50/30 space-y-3">
@@ -620,9 +619,6 @@ export default function ExamsScreen() {
                         <span className="px-2.5 py-1 rounded-md bg-primary-50 border border-primary-200 text-primary-700 font-semibold whitespace-nowrap">
                           {subjectList.length} Paper{subjectList.length !== 1 ? 's' : ''}
                         </span>
-                        <span className="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-semibold whitespace-nowrap">
-                          Total Marks: {totalExamMarks}
-                        </span>
                       </div>
                     </div>
 
@@ -635,7 +631,6 @@ export default function ExamsScreen() {
                             <th className="py-2.5 px-4">Day &amp; Date</th>
                             <th className="py-2.5 px-4">Timing</th>
                             <th className="py-2.5 px-4">Room / Hall</th>
-                            <th className="py-2.5 px-4 text-right">Max Marks</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -679,11 +674,6 @@ export default function ExamsScreen() {
                                     <MapPin className="w-3 h-3 text-primary-600" />{s.room || 'Hall A'}
                                   </span>
                                 </td>
-                                <td className="py-3 px-4 text-right whitespace-nowrap">
-                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono font-semibold">
-                                    {s.maxMarks ?? 100}
-                                  </span>
-                                </td>
                               </tr>
                             );
                           })}
@@ -694,7 +684,7 @@ export default function ExamsScreen() {
                     <div className="px-5 py-2.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                       <span>Note: Students should report to the exam hall 15 minutes before paper start time.</span>
                       <span className="font-semibold text-slate-700">
-                        {subjectList.length} Paper{subjectList.length !== 1 ? 's' : ''} · Total Max Marks: {totalExamMarks}
+                        {subjectList.length} Paper{subjectList.length !== 1 ? 's' : ''}
                       </span>
                     </div>
                   </div>
@@ -882,7 +872,7 @@ export default function ExamsScreen() {
                             className={`w-full px-2 py-1 border rounded text-[11px] bg-white ${hasRowConflict ? 'border-rose-300' : 'border-slate-200'}`}
                           />
                         </div>
-                        <div className="space-y-0.5 sm:col-span-2">
+                        <div className="space-y-0.5 col-span-2 sm:col-span-3">
                           <label className="block text-[10px] text-slate-400">Room</label>
                           <input
                             type="text"
@@ -890,17 +880,6 @@ export default function ExamsScreen() {
                             onChange={(e) => updateSubjectField(sub.subjectId, 'room', e.target.value)}
                             placeholder="Room 8A"
                             className={`w-full px-2 py-1 border rounded text-[11px] bg-white ${hasRowConflict ? 'border-rose-400 ring-1 ring-rose-200' : 'border-slate-200'}`}
-                          />
-                        </div>
-                        <div className="space-y-0.5 sm:col-span-1">
-                          <label className="block text-[10px] text-slate-400">Marks</label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={1000}
-                            value={sub.maxMarks ?? 100}
-                            onChange={(e) => updateSubjectField(sub.subjectId, 'maxMarks', e.target.value)}
-                            className="w-full px-2 py-1 border border-slate-200 rounded text-[11px] font-mono text-center bg-white"
                           />
                         </div>
                       </div>

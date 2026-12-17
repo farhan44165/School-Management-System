@@ -18,6 +18,7 @@
  */
 
 import { v2 as cloudinary } from 'cloudinary';
+import crypto from 'crypto';
 import { Readable } from 'stream';
 import {
   CLOUDINARY_CLOUD_NAME,
@@ -206,8 +207,8 @@ export const cloudinaryStorage = {
     const safePrefix = sanitizePrefix(prefix);
     const { resourceType, mimeType: normalizedMime } = resolveExtension(mimeType, originalName);
 
-    // public_id = sms/<category>/<prefix>_<timestamp>
-    const publicId = `sms/${safeCat}/${safePrefix}_${Date.now()}`;
+    // public_id = sms/<category>/<prefix>_<timestamp>_<random>
+    const publicId = `sms/${safeCat}/${safePrefix}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
 
     const isImage = resourceType === 'image';
 

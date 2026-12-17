@@ -1,12 +1,20 @@
-﻿import bcrypt from 'bcryptjs';
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { TOKEN_SECRET, TOKEN_TTL } from '../../config/env.js';
 import { db } from '../../storage/db.js';
 import { timestampKarachi } from '../../utils/dateKarachi.js';
 import { hasText, validEmail } from '../../utils/inputCheck.js';
 
-const stripHash = (u) => {
+const stripHash = (u, state = null) => {
   const { passwordHash, ...rest } = u;
+  if (!rest.staffId && state) {
+    const stf = (state.staff || []).find(
+      (s) =>
+        (rest.email && (s.email || '').toLowerCase() === rest.email.toLowerCase()) ||
+        (rest.name && (s.name || '').trim().toLowerCase() === rest.name.trim().toLowerCase())
+    );
+    if (stf) rest.staffId = stf.id;
+  }
   return rest;
 };
 
@@ -38,7 +46,7 @@ export async function login(req, res, next) {
       return target;
     });
 
-    res.json({ success: true, token, user: stripHash(updated) });
+    res.json({ success: true, token, user: stripHash(updated, db.read()) });
   } catch (err) {
     next(err);
   }
@@ -64,7 +72,7 @@ export function getMe(req, res) {
   const state = db.read();
   const user = state.users.find((u) => u.id === req.user.id);
   if (!user) return res.status(404).json({ success: false, message: 'User not found.' });
-  res.json({ success: true, user: stripHash(user), settings: state.settings });
+  res.json({ success: true, user: stripHash(user, state), settings: state.settings });
 }
 
 export async function changePassword(req, res, next) {

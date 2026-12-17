@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS settings (
   timezone            TEXT DEFAULT 'Asia/Karachi',
   date_format         TEXT DEFAULT 'DD-MM-YYYY',
   active_session_id   TEXT,
+  timetable_slots     JSONB DEFAULT '[]',
   fee_settings        JSONB DEFAULT '{}',
   attendance_settings JSONB DEFAULT '{}',
   grading_rules       JSONB DEFAULT '[]'
@@ -263,6 +264,14 @@ CREATE TABLE IF NOT EXISTS finance_incomes (
   created_at    TEXT
 );
 
+CREATE TABLE IF NOT EXISTS finance_budgets (
+  id        TEXT PRIMARY KEY,
+  month     TEXT NOT NULL,
+  category  TEXT NOT NULL,
+  allocated NUMERIC DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_finance_budgets_month ON finance_budgets(month);
+
 -- ── Examinations ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS examinations (
   id           TEXT PRIMARY KEY,
@@ -305,6 +314,17 @@ CREATE TABLE IF NOT EXISTS result_cards (
   student_id  TEXT,
   data        JSONB DEFAULT '{}',
   created_at  TEXT
+);
+
+-- ── Deleted Result Cards (Records Archive) ───────────────────────────────────
+CREATE TABLE IF NOT EXISTS deleted_result_cards (
+  id              TEXT PRIMARY KEY,
+  exam_id         TEXT,
+  student_id      TEXT,
+  deleted_at      TEXT,
+  deleted_by      TEXT,
+  deleted_by_role TEXT,
+  data            JSONB DEFAULT '{}'
 );
 
 -- ── Timetable ────────────────────────────────────────────────────────────────
@@ -465,6 +485,15 @@ CREATE TABLE IF NOT EXISTS document_logs (
   url           TEXT,
   created_by    TEXT,
   created_at    TEXT
+);
+
+-- ── Deleted Documents (Records Archive) ──────────────────────────────────────
+CREATE TABLE IF NOT EXISTS deleted_documents (
+  id              TEXT PRIMARY KEY,
+  deleted_at      TEXT,
+  deleted_by      TEXT,
+  deleted_by_role TEXT,
+  data            JSONB DEFAULT '{}'
 );
 
 -- ── Archived Sessions (Promotion History) ────────────────────────────────────
