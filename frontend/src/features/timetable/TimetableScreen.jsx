@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import {
-  AlertCircle, ArrowLeft, ArrowLeftRight, ArrowRight, BookOpen, Calendar, Clock, MapPin, Plus, Printer, Settings2, Share2, Trash2,
+  AlertCircle, ArrowLeft, ArrowLeftRight, ArrowRight, BookOpen, Calendar, Clock, MapPin, Plus, Printer, Settings2, Trash2,
 } from 'lucide-react';
 import {
   useGetTimetableQuery, useCreateTimetableSlotMutation, useDeleteTimetableSlotMutation, useSaveTimetableConfigMutation,
@@ -225,31 +225,6 @@ export default function TimetableScreen() {
     setModal(true);
   };
 
-  const handleShare = async () => {
-    const lines = [`*${school?.schoolName || 'My School'} — Weekly Timetable (${targetTitle})*`, ''];
-    for (const day of DAYS) {
-      const ds = slots.filter((s) => s.day === day);
-      if (!ds.length) continue;
-      lines.push(`*${day}:*`);
-      for (const s of ds) {
-        const extra = viewMode === 'class' ? `${s.teacherName} | ${s.room}` : `${s.className}-${s.section} | ${s.room}`;
-        lines.push(`  • ${s.startTime}-${s.endTime}: ${s.subjectName} (${extra})`);
-      }
-    }
-    const text = lines.join('\n');
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: `${school?.schoolName || 'My School'} Timetable`, text });
-      } else {
-        await navigator.clipboard.writeText(text);
-        dispatch(pushToast({ message: 'Timetable copied to clipboard!' }));
-      }
-    } catch {
-      await navigator.clipboard.writeText(text);
-      dispatch(pushToast({ message: 'Timetable copied to clipboard!' }));
-    }
-  };
-
   const renderSlotCell = (day, cfg) => {
     if (cfg.isBreak) {
       return (
@@ -306,44 +281,11 @@ export default function TimetableScreen() {
     <div>
       <PageHeader
         title="Weekly Timetable"
-        subtitle="Single-page Monday–Saturday weekly schedule by Class & Section or by Teacher"
+        subtitle="Monday–Saturday schedule by Class & Section or Teacher"
         actions={
           <div className="flex flex-wrap gap-2 no-print">
             {isDetailOpen && (
               <>
-                <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setLayoutMode('daily')}
-                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${layoutMode === 'daily' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-                  >
-                    Daily Timeline
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLayoutMode('weekly')}
-                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${layoutMode === 'weekly' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-                  >
-                    Weekly Grid
-                  </button>
-                </div>
-                {layoutMode === 'weekly' && (
-                  <button
-                    type="button"
-                    onClick={toggleGridOrientation}
-                    className="px-3 py-2 bg-white border border-slate-300 hover:bg-primary-50 hover:border-primary-300 text-slate-700 hover:text-primary-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors"
-                    title="Swap timetable rows and columns"
-                  >
-                    <ArrowLeftRight className="w-3.5 h-3.5 text-primary-600" />
-                    Rows ↔ Columns
-                    <span className="hidden sm:inline text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                      {gridOrientation === 'periods-rows' ? 'Periods × Days' : 'Days × Periods'}
-                    </span>
-                  </button>
-                )}
-                <button onClick={handleShare} className="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5">
-                  <Share2 className="w-3.5 h-3.5" /> Share
-                </button>
                 <button onClick={() => window.print()} className="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5">
                   <Printer className="w-3.5 h-3.5" /> Print Timetable
                 </button>
@@ -393,17 +335,35 @@ export default function TimetableScreen() {
             onChange={setListSearch}
           />
         ) : (
-          <button
-            type="button"
-            onClick={() => {
-              if (viewMode === 'class') setSelectedClassSection(null);
-              else setSelectedTeacherId('');
-            }}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            {viewMode === 'class' ? 'Back to Classes List' : 'Back to Teachers List'}
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+              <button
+                type="button"
+                onClick={() => setLayoutMode('daily')}
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${layoutMode === 'daily' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+              >
+                Daily Timeline
+              </button>
+              <button
+                type="button"
+                onClick={() => setLayoutMode('weekly')}
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${layoutMode === 'weekly' ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+              >
+                Weekly Grid
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (viewMode === 'class') setSelectedClassSection(null);
+                else setSelectedTeacherId('');
+              }}
+              className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              {viewMode === 'class' ? 'Back to Classes List' : 'Back to Teachers List'}
+            </button>
+          </div>
         )}
       </div>
 
