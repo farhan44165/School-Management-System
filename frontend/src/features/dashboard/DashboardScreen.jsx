@@ -9,6 +9,7 @@ import {
 import { useGetDashboardQuery, useGetSettingsQuery } from '../../services/smsApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { DashboardSkeleton } from '../../components/ui/Skeleton.jsx';
+import QuickAccessGrid from '../../components/ui/QuickAccessGrid.jsx';
 import { formatPKDateFriendly, formatPKR } from '../../utils/pkHelpers.js';
 import TeacherDashboardView from './TeacherDashboardView.jsx';
 
@@ -209,6 +210,15 @@ export default function DashboardScreen() {
 
   const methodColors = ['#0d9488', '#6366f1', '#f59e0b', '#f43f5e', '#06b6d4'];
 
+  const quickTiles = [
+    { to: '/students',           label: 'Students',           sub: 'Directory & student profiles',  icon: Users,        badgeBg: 'bg-[#0b4f52]',   tint: '#11999D' },
+    { to: '/student-attendance', label: 'Student Attendance', sub: 'Daily register & absent alerts', icon: UserCheck,    badgeBg: 'bg-primary-600', tint: '#11999D' },
+    { to: '/fees',               label: 'Fee & Challans',     sub: 'Vouchers, dues & collection',    icon: Receipt,      badgeBg: 'bg-amber-600',   tint: '#d97706' },
+    { to: '/examinations',       label: 'Date Sheet',         sub: 'Exam schedules & rooms',         icon: CalendarDays, badgeBg: 'bg-rose-700',    tint: '#be123c' },
+    { to: '/results',            label: 'Results & DMC',      sub: 'Marks entry & report cards',     icon: BookOpen,     badgeBg: 'bg-indigo-700',  tint: '#4338ca' },
+    { to: '/timetable',          label: 'Timetable',          sub: 'Daily & weekly class schedule',  icon: GraduationCap,badgeBg: 'bg-slate-800',   tint: '#334155' },
+  ];
+
   return (
     <div className="space-y-6">
 
@@ -291,6 +301,9 @@ export default function DashboardScreen() {
           ))}
         </div>
       </div>
+
+      {/* ── Quick Access Grid ────────────────────────────────────────────── */}
+      <QuickAccessGrid items={quickTiles} />
 
       {/* ── Customize panel ───────────────────────────────────────────────── */}
       {editMode && (

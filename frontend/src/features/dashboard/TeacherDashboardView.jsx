@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import {
-  Award, BookOpen, CalendarCheck, Clock, ClipboardList, LogIn, LogOut, MessageSquare, UserCheck,
+  Award, BookOpen, CalendarCheck, CalendarDays, Clock, ClipboardList, LogIn, LogOut, MessageSquare, UserCheck, Users,
 } from 'lucide-react';
 import {
   useGetAttendanceQuery,
@@ -12,6 +12,7 @@ import {
   useSelfCheckAttendanceMutation,
 } from '../../services/smsApi.js';
 import { pushToast } from '../../components/ui/toastSlice.js';
+import QuickAccessGrid from '../../components/ui/QuickAccessGrid.jsx';
 import { formatPKDate, karachiToday } from '../../utils/pkHelpers.js';
 
 export default function TeacherDashboardView({ user, school, activeSessionName }) {
@@ -42,6 +43,15 @@ export default function TeacherDashboardView({ user, school, activeSessionName }
       (!t.day || t.day === weekday)
   );
   const announcements = (msgRes?.data || []).slice(-4).reverse();
+
+  const quickTiles = [
+    { to: '/students',           label: 'Classes & Students', sub: 'Assigned class directory',     icon: Users,        badgeBg: 'bg-slate-800',   tint: '#334155' },
+    { to: '/student-attendance', label: 'Student Attendance', sub: 'Mark daily class register',    icon: UserCheck,    badgeBg: 'bg-primary-600', tint: '#11999D' },
+    { to: '/results',            label: 'Results & Marks',    sub: 'Enter marks & view DMCs',      icon: ClipboardList,badgeBg: 'bg-rose-700',    tint: '#be123c' },
+    { to: '/examinations',       label: 'Date Sheet',         sub: 'Examination schedule',         icon: Award,        badgeBg: 'bg-[#0b4f52]',   tint: '#11999D' },
+    { to: '/timetable',          label: 'Timetable',          sub: 'Daily teaching schedule',      icon: Clock,        badgeBg: 'bg-indigo-700',  tint: '#4338ca' },
+    { to: '/events',             label: 'Events & Holidays',  sub: 'School calendar & notices',    icon: CalendarDays, badgeBg: 'bg-amber-600',   tint: '#d97706' },
+  ];
 
   const handleCheck = async (action) => {
     try {
@@ -86,6 +96,9 @@ export default function TeacherDashboardView({ user, school, activeSessionName }
           </div>
         </div>
       </div>
+
+      {/* Quick Access */}
+      <QuickAccessGrid items={quickTiles} />
 
       {/* Self Attendance & Quick Stats */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

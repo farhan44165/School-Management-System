@@ -309,36 +309,54 @@ export default function StudentAttendanceScreen() {
               <span className="text-[11px] text-emerald-700 font-semibold">{savedRows.length} student record(s) saved</span>
             </div>
           )}
-          {/* Summary Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            <div className="bg-white rounded-xl border border-slate-200 p-3 flex items-center gap-3">
-              <Users className="w-5 h-5 text-slate-500" />
+          {/* Summary Bar with Circular Progress Ring */}
+          <div className="bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+            <div className="md:col-span-3 flex items-center gap-3.5 md:border-r md:border-slate-100 pr-3">
+              <div className="relative w-16 h-16 shrink-0">
+                <svg viewBox="0 0 64 64" className="w-16 h-16 -rotate-90">
+                  <circle cx="32" cy="32" r="26" fill="none" stroke="#f1f5f9" strokeWidth="6" />
+                  <circle
+                    cx="32" cy="32" r="26" fill="none" stroke="#0d9488" strokeWidth="6" strokeLinecap="round"
+                    strokeDasharray={`${(summary.pct / 100) * (2 * Math.PI * 26)} ${2 * Math.PI * 26}`}
+                    style={{ transition: 'stroke-dasharray 0.4s ease' }}
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-xs font-bold text-slate-900 leading-none">{summary.pct}%</span>
+                  <span className="text-[9px] text-slate-400 mt-0.5">Present</span>
+                </div>
+              </div>
               <div>
-                <div className="text-[11px] text-slate-500">Total Students</div>
-                <div className="text-lg font-bold text-slate-900">{summary.total}</div>
+                <div className="text-xs font-bold text-slate-900">Attendance Rate</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">{formatPKDate(date)}</div>
               </div>
             </div>
-            <div className="bg-emerald-50/70 rounded-xl border border-emerald-200 p-3 flex items-center gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              <div>
-                <div className="text-[11px] text-emerald-700">Present</div>
-                <div className="text-lg font-bold text-emerald-800">{summary.Present}</div>
+            <div className="md:col-span-9 grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 flex items-center gap-3">
+                <Users className="w-5 h-5 text-slate-500 shrink-0" />
+                <div>
+                  <div className="text-[11px] text-slate-500">Students</div>
+                  <div className="text-lg font-bold text-slate-900">{summary.total}</div>
+                </div>
               </div>
-            </div>
-            <div className="bg-rose-50/70 rounded-xl border border-rose-200 p-3 flex items-center gap-3">
-              <XCircle className="w-5 h-5 text-rose-600" />
-              <div>
-                <div className="text-[11px] text-rose-700">Absent</div>
-                <div className="text-lg font-bold text-rose-800">{summary.Absent}</div>
+              <div className="bg-emerald-50/70 rounded-xl border border-emerald-200 p-3 flex items-center gap-3">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <div>
+                  <div className="text-[11px] text-emerald-700">Present</div>
+                  <div className="text-lg font-bold text-emerald-800">{summary.Present}</div>
+                </div>
               </div>
-            </div>
-            <div className="bg-amber-50/70 rounded-xl border border-amber-200 p-3">
-              <div className="text-[11px] text-amber-700">On Leave</div>
-              <div className="text-lg font-bold text-amber-800">{summary.Leave}</div>
-            </div>
-            <div className="bg-primary-50/60 rounded-xl border border-primary-200 p-3">
-              <div className="text-[11px] text-primary-700">Attendance Rate</div>
-              <div className="text-lg font-bold text-primary-800">{summary.pct}%</div>
+              <div className="bg-rose-50/70 rounded-xl border border-rose-200 p-3 flex items-center gap-3">
+                <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                <div>
+                  <div className="text-[11px] text-rose-700">Absent</div>
+                  <div className="text-lg font-bold text-rose-800">{summary.Absent}</div>
+                </div>
+              </div>
+              <div className="bg-amber-50/70 rounded-xl border border-amber-200 p-3">
+                <div className="text-[11px] text-amber-700">On Leave</div>
+                <div className="text-lg font-bold text-amber-800">{summary.Leave}</div>
+              </div>
             </div>
           </div>
 
