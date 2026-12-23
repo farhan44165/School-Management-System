@@ -1,8 +1,8 @@
 import { NavLink } from 'react-router-dom';
-import { ClipboardList, Home, Menu, Receipt, UserCheck, Users } from 'lucide-react';
+import { CalendarCheck, ClipboardList, Home, Receipt, UserCheck, Users } from 'lucide-react';
 import { ROLE_NAMES } from '../../utils/pkHelpers.js';
 
-export default function MobileBottomNav({ user, onMoreClick }) {
+export default function MobileBottomNav({ user }) {
   const isTeacher = user?.role === ROLE_NAMES.TEACHER;
 
   const items = isTeacher
@@ -10,12 +10,14 @@ export default function MobileBottomNav({ user, onMoreClick }) {
         { to: '/', label: 'Home', icon: Home, end: true },
         { to: '/students', label: 'Students', icon: Users },
         { to: '/student-attendance', label: 'Attend', icon: UserCheck },
+        { to: '/attendance', label: 'Staff', icon: CalendarCheck },
         { to: '/results', label: 'Results', icon: ClipboardList },
       ]
     : [
         { to: '/', label: 'Home', icon: Home, end: true },
         { to: '/students', label: 'Students', icon: Users },
         { to: '/student-attendance', label: 'Attend', icon: UserCheck },
+        { to: '/attendance', label: 'Staff', icon: CalendarCheck },
         { to: '/fees', label: 'Fees', icon: Receipt },
       ];
 
@@ -45,14 +47,6 @@ export default function MobileBottomNav({ user, onMoreClick }) {
             </NavLink>
           );
         })}
-        <button
-          type="button"
-          onClick={onMoreClick}
-          className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 hover:text-slate-800 transition-colors"
-        >
-          <Menu className="w-5 h-5" />
-          <span>More</span>
-        </button>
       </div>
     </nav>
   );

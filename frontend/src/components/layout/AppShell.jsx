@@ -77,7 +77,7 @@ export default function AppShell() {
             <Outlet />
           </div>
         </main>
-        <MobileBottomNav user={user} onMoreClick={() => setSidebarOpen(true)} />
+        <MobileBottomNav user={user} />
       </div>
 
       <Modal open={pwdOpen} onClose={() => { setPwdOpen(false); setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' }); }} title="Change Password" maxWidth="max-w-md">

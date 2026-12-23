@@ -239,7 +239,7 @@ export default function DashboardScreen() {
           </div>
 
           {/* Quick action buttons */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="hidden sm:flex items-center gap-2 flex-wrap">
             <Link to="/admissions" className="h-8 px-3.5 bg-white text-[#0b4f52] text-xs font-bold rounded-lg hover:bg-white/90 inline-flex items-center gap-1.5 shadow-sm transition-all whitespace-nowrap">
               <GraduationCap className="w-3.5 h-3.5 shrink-0" /> New Admission
             </Link>
