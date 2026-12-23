@@ -175,10 +175,10 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
   const initial = (user?.name || 'A').trim().charAt(0).toUpperCase();
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-5 flex items-center justify-between gap-3 sticky top-0 z-20 no-print">
+    <header className="h-16 bg-white border-b border-slate-200 px-2.5 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 sticky top-0 z-20 no-print">
 
       {/* Left — hamburger + search */}
-      <div className="flex items-center gap-3 flex-1 min-w-0">
+      <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
         <button
           type="button"
           onClick={onMenuClick}
@@ -323,7 +323,7 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden z-50 animate-dropdown">
+            <div className="fixed inset-x-3 top-[68px] sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden z-50 animate-dropdown">
               <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
                 <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
                   <Bell className="w-4 h-4 text-primary-600" />
@@ -461,7 +461,7 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden z-50 animate-dropdown">
+            <div className="absolute right-0 mt-2 w-52 max-w-[calc(100vw-1.5rem)] bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden z-50 animate-dropdown">
               <div className="px-4 py-3 bg-slate-50 border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-primary-600 text-white font-bold text-sm flex items-center justify-center shrink-0">

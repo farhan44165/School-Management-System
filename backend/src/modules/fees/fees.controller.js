@@ -1,4 +1,4 @@
-﻿import { PAYMENT_CHANNELS_PK } from '../../config/env.js';
+import { PAYMENT_CHANNELS_PK } from '../../config/env.js';
 import { db } from '../../storage/db.js';
 import { monthKarachiKey, timestampKarachi, todayKarachiISO, uid } from '../../utils/dateKarachi.js';
 import { ensureMonthlyAutomation } from '../../services/monthlyAutomation.js';
@@ -54,19 +54,21 @@ export function listInvoices(req, res) {
   const stdMap = Object.fromEntries(state.students.map((s) => [s.id, s]));
   const clsMap = Object.fromEntries(state.classes.map((c) => [c.id, c.name]));
 
-  let list = state.feeInvoices.map((inv) => {
-    const s = stdMap[inv.studentId];
-    return {
-      ...inv,
-      studentName: s?.name || inv.studentId,
-      admissionNo: s?.admissionNo || '',
-      phone: s?.phone || '',
-      address: s?.address || '',
-      fatherName: s?.fatherName || '',
-      section: s?.section || '',
-      className: clsMap[inv.classId] || inv.classId,
-    };
-  });
+  let list = state.feeInvoices
+    .filter((inv) => Boolean(stdMap[inv.studentId]))
+    .map((inv) => {
+      const s = stdMap[inv.studentId];
+      return {
+        ...inv,
+        studentName: s.name,
+        admissionNo: s.admissionNo || '',
+        phone: s.phone || '',
+        address: s.address || '',
+        fatherName: s.fatherName || '',
+        section: s.section || '',
+        className: clsMap[inv.classId] || inv.classId,
+      };
+    });
   if (month) list = list.filter((i) => i.month === month);
   if (status) list = list.filter((i) => i.status === status);
   if (classId) list = list.filter((i) => i.classId === classId);
@@ -200,12 +202,14 @@ export function listPayments(req, res) {
   const state = db.read();
   const stdMap = Object.fromEntries(state.students.map((s) => [s.id, s]));
   const invMap = Object.fromEntries(state.feeInvoices.map((i) => [i.id, i]));
-  const rows = state.feePayments.map((p) => ({
-    ...p,
-    studentName: stdMap[p.studentId]?.name || p.studentId,
-    admissionNo: stdMap[p.studentId]?.admissionNo || '',
-    invoiceNo: invMap[p.invoiceId]?.invoiceNo || '',
-  }));
+  const rows = state.feePayments
+    .filter((p) => Boolean(stdMap[p.studentId]))
+    .map((p) => ({
+      ...p,
+      studentName: stdMap[p.studentId].name,
+      admissionNo: stdMap[p.studentId].admissionNo || '',
+      invoiceNo: invMap[p.invoiceId]?.invoiceNo || '',
+    }));
   res.json({ success: true, data: [...rows].reverse() });
 }
 

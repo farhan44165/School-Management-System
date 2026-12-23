@@ -52,7 +52,6 @@ const MIME_MAP = {
   'image/png':          { ext: '.png',  resourceType: 'image' },
   'image/webp':         { ext: '.webp', resourceType: 'image' },
   'image/gif':          { ext: '.gif',  resourceType: 'image' },
-  'image/svg+xml':      { ext: '.svg',  resourceType: 'image' },
   'image/bmp':          { ext: '.bmp',  resourceType: 'image' },
   'image/tiff':         { ext: '.tiff', resourceType: 'image' },
   'image/heic':         { ext: '.heic', resourceType: 'image' },
@@ -82,7 +81,7 @@ const MIME_MAP = {
 // Extension → MIME fallback (when mimeType is missing/wrong)
 const EXT_TO_MIME = {
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
-  '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml',
+  '.webp': 'image/webp', '.gif': 'image/gif',
   '.bmp': 'image/bmp', '.tiff': 'image/tiff', '.heic': 'image/heic', '.heif': 'image/heif',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.ogv': 'video/ogg',
   '.mov': 'video/quicktime', '.avi': 'video/x-msvideo', '.mkv': 'video/x-matroska', '.3gp': 'video/3gpp',
@@ -168,7 +167,8 @@ function publicIdFromUrl(url) {
     // Skip version token (starts with 'v' followed by digits)
     const start = /^v\d+$/.test(afterUpload[0] || '') ? 1 : 0;
     const withExt = afterUpload.slice(start).join('/');
-    // Strip extension for non-raw resources
+    // Cloudinary preserves the file extension in public_id for raw assets
+    if (u.pathname.includes('/raw/upload/')) return withExt;
     const dotIdx = withExt.lastIndexOf('.');
     return dotIdx !== -1 ? withExt.slice(0, dotIdx) : withExt;
   } catch {

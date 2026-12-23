@@ -361,14 +361,14 @@ export function getOutstandingFees(req, res) {
   const sMap = Object.fromEntries(state.students.map((s) => [s.id, s]));
   const cMap = Object.fromEntries(state.classes.map((c) => [c.id, c.name]));
   const rows = state.feeInvoices
-    .filter((i) => i.balance > 0)
+    .filter((i) => i.balance > 0 && Boolean(sMap[i.studentId]))
     .map((i) => ({
       invoiceNo: i.invoiceNo,
-      admissionNo: sMap[i.studentId]?.admissionNo || '',
-      studentName: sMap[i.studentId]?.name || i.studentId,
-      phone: sMap[i.studentId]?.phone || '',
+      admissionNo: sMap[i.studentId].admissionNo || '',
+      studentName: sMap[i.studentId].name,
+      phone: sMap[i.studentId].phone || '',
       className: cMap[i.classId] || i.classId,
-      section: sMap[i.studentId]?.section || '',
+      section: sMap[i.studentId].section || '',
       month: i.month,
       totalAmount: i.totalAmount,
       paidAmount: i.paidAmount,

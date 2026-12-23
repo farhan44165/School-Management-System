@@ -142,57 +142,57 @@ async function main() {
   await check('Staff attendance: first save free, edit requires password for Principal/Office, not for Admin', async () => {
     const d = '2026-12-08';
     assert.equal(timeKarachiHM(new Date('2026-12-17T00:00:00.000Z')), '05:00');
-    const m1 = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Present', remarks: 'On time' }] }, staffTok);
+    const m1 = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_02', status: 'Present', remarks: 'On time' }] }, staffTok);
     assert.equal(m1.status, 200);
 
-    const initialRecord = jsonDb.read().attendance.find((r) => r.type === 'staff' && r.date === d && r.targetId === 'stf_2');
+    const initialRecord = jsonDb.read().attendance.find((r) => r.type === 'staff' && r.date === d && r.targetId === 'stf_02');
     const savedTime = initialRecord.updatedAt.match(/\s(\d{2}:\d{2}):\d{2} PKT$/);
     assert.ok(savedTime);
     assert.equal(initialRecord.inTime, savedTime[1]);
 
     // Simulate an existing check-in time so corrections must not replace it.
     await jsonDb.commit((draft) => {
-      const rec = draft.attendance.find((a) => a.type === 'staff' && a.date === d && a.targetId === 'stf_2');
+      const rec = draft.attendance.find((a) => a.type === 'staff' && a.date === d && a.targetId === 'stf_02');
       rec.inTime = '07:42';
     });
 
     // Modifying without password as Office Staff must be blocked (403 requiresPassword)
-    const mBlocked = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Late', remarks: 'Traffic' }] }, staffTok);
+    const mBlocked = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_02', status: 'Late', remarks: 'Traffic' }] }, staffTok);
     assert.equal(mBlocked.status, 403);
     assert.equal(mBlocked.data.requiresPassword, true);
 
     // Modifying with valid Office Staff password succeeds
-    const mWithPwd = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Late', remarks: 'Traffic' }], password: 'Office@123' }, staffTok);
+    const mWithPwd = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_02', status: 'Late', remarks: 'Traffic' }], password: 'Office@123' }, staffTok);
     assert.equal(mWithPwd.status, 200);
     assert.equal(mWithPwd.data.data.correctedCount, 1);
-    const correctedRecord = jsonDb.read().attendance.find((r) => r.type === 'staff' && r.date === d && r.targetId === 'stf_2');
+    const correctedRecord = jsonDb.read().attendance.find((r) => r.type === 'staff' && r.date === d && r.targetId === 'stf_02');
     assert.equal(correctedRecord.inTime, '07:42');
 
     // Admin can modify without password
-    const mAdmin = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Present', remarks: 'Admin override' }] }, adminTok);
+    const mAdmin = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_02', status: 'Present', remarks: 'Admin override' }] }, adminTok);
     assert.equal(mAdmin.status, 200);
     assert.equal(mAdmin.data.data.correctedCount, 1);
 
     // Future date staff attendance blocked (400)
     const futureStfDate = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const futureStf = await call('POST', '/attendance/mark', { date: futureStfDate, records: [{ targetId: 'stf_2', status: 'Present' }] }, adminTok);
+    const futureStf = await call('POST', '/attendance/mark', { date: futureStfDate, records: [{ targetId: 'stf_02', status: 'Present' }] }, adminTok);
     assert.equal(futureStf.status, 400);
 
     // Monthly staff report supports month filter & dailyDetails
     const stfRep = await call('GET', '/attendance/report?month=2026-12', null, adminTok);
     assert.equal(stfRep.status, 200);
-    const stf2Rep = stfRep.data.data.find((r) => r.targetId === 'stf_2');
+    const stf2Rep = stfRep.data.data.find((r) => r.targetId === 'stf_02');
     assert.ok(stf2Rep && stf2Rep.daily[d] === 'Present');
     assert.equal(stf2Rep.dailyDetails[d].inTime, '07:42');
 
     // Explicit inTime modification requires password for Office Staff, allowed directly for Admin
-    const inBlocked = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Present', inTime: '08:05', remarks: 'Admin override' }] }, staffTok);
+    const inBlocked = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_02', status: 'Present', inTime: '08:05', remarks: 'Admin override' }] }, staffTok);
     assert.equal(inBlocked.status, 403);
     assert.equal(inBlocked.data.requiresPassword, true);
 
-    const inAdmin = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_2', status: 'Present', inTime: '08:05', remarks: 'Admin override' }] }, adminTok);
+    const inAdmin = await call('POST', '/attendance/mark', { date: d, records: [{ targetId: 'stf_02', status: 'Present', inTime: '08:05', remarks: 'Admin override' }] }, adminTok);
     assert.equal(inAdmin.status, 200);
-    const updatedInRecord = jsonDb.read().attendance.find((r) => r.type === 'staff' && r.date === d && r.targetId === 'stf_2');
+    const updatedInRecord = jsonDb.read().attendance.find((r) => r.type === 'staff' && r.date === d && r.targetId === 'stf_02');
     assert.equal(updatedInRecord.inTime, '08:05');
   });
 

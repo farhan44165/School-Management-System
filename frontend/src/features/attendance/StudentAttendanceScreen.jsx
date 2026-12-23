@@ -1204,18 +1204,18 @@ export default function StudentAttendanceScreen() {
           {monthlyView === 'summary' ? (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px]">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wide">
                   <tr>
-                    <th className="px-3 py-2.5 text-left">{isTeacher ? 'Roll No' : 'Adm / Roll'}</th>
-                    <th className="px-3 py-2.5 text-left">Student Name</th>
-                    <th className="px-4 py-3 text-left">Father Name</th>
-                    <th className="px-4 py-3 text-left">Section</th>
-                    <th className="px-4 py-3 text-center">Present</th>
-                    <th className="px-4 py-3 text-center">Late</th>
-                    <th className="px-4 py-3 text-center">Absent</th>
-                    <th className="px-4 py-3 text-center">Leave</th>
-                    <th className="px-4 py-3 text-center">Days</th>
-                    <th className="px-4 py-3 text-right">Attendance %</th>
+                    <th className="px-2.5 py-2.5 text-left whitespace-nowrap">{isTeacher ? 'Roll No' : 'Adm / Roll'}</th>
+                    <th className="px-2.5 py-2.5 text-left">Student Name</th>
+                    <th className="px-2.5 py-2.5 text-left">Father Name</th>
+                    <th className="px-2.5 py-2.5 text-left whitespace-nowrap">Section</th>
+                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Present</th>
+                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Late</th>
+                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Absent</th>
+                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Leave</th>
+                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Days</th>
+                    <th className="px-2.5 py-2.5 text-right whitespace-nowrap">Rate %</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1228,7 +1228,7 @@ export default function StudentAttendanceScreen() {
                   ) : (
                     filteredMonthlyRows.map((r) => (
                       <tr key={r.studentId} className="hover:bg-slate-50/70">
-                        <td className="px-3 py-2 font-mono font-semibold text-slate-700 whitespace-nowrap">
+                        <td className="px-2.5 py-2 font-mono font-semibold text-slate-700 whitespace-nowrap">
                           {isTeacher ? (
                             <div>#{r.rollNo ?? '—'}</div>
                           ) : (
@@ -1238,15 +1238,15 @@ export default function StudentAttendanceScreen() {
                             </>
                           )}
                         </td>
-                        <td className="px-4 py-2.5 font-semibold text-slate-900">{r.studentName}</td>
-                        <td className="px-4 py-2.5 text-slate-600">{r.fatherName || '—'}</td>
-                        <td className="px-4 py-2.5 text-slate-600">Sec {r.section}</td>
-                        <td className="px-4 py-2.5 text-center font-semibold text-emerald-700">{r.Present}</td>
-                        <td className="px-4 py-2.5 text-center font-semibold text-amber-700">{r.Late || 0}</td>
-                        <td className="px-4 py-2.5 text-center font-semibold text-rose-700">{r.Absent}</td>
-                        <td className="px-4 py-2.5 text-center font-semibold text-sky-700">{r.Leave}</td>
-                        <td className="px-4 py-2.5 text-center text-slate-600">{r.total}</td>
-                        <td className="px-4 py-2.5 text-right font-bold">
+                        <td className="px-2.5 py-2 font-semibold text-slate-900 max-w-[160px] truncate" title={r.studentName}>{r.studentName}</td>
+                        <td className="px-2.5 py-2 text-slate-600 max-w-[150px] truncate" title={r.fatherName || ''}>{r.fatherName || '—'}</td>
+                        <td className="px-2.5 py-2 text-slate-600 whitespace-nowrap">Sec {r.section}</td>
+                        <td className="px-2 py-2 text-center font-semibold text-emerald-700">{r.Present}</td>
+                        <td className="px-2 py-2 text-center font-semibold text-amber-700">{r.Late || 0}</td>
+                        <td className="px-2 py-2 text-center font-semibold text-rose-700">{r.Absent}</td>
+                        <td className="px-2 py-2 text-center font-semibold text-sky-700">{r.Leave}</td>
+                        <td className="px-2 py-2 text-center text-slate-600">{r.total}</td>
+                        <td className="px-2.5 py-2 text-right font-bold whitespace-nowrap">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[11px] ${
                               r.total === 0

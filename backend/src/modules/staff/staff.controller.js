@@ -274,12 +274,12 @@ export function listLeaves(req, res) {
   const state = db.read();
   const sMap = Object.fromEntries(state.staff.map((s) => [s.id, s]));
   const ownStaff = req.user.role === USER_ROLES.TEACHER ? state.staff.find((st) => st.id === req.user.staffId || (st.email && st.email.toLowerCase() === (req.user.email || '').toLowerCase())) : null;
-  let leaves = state.leaveRequests;
+  let leaves = state.leaveRequests.filter((l) => Boolean(sMap[l.staffId]));
   if (req.user.role === USER_ROLES.TEACHER) leaves = ownStaff ? leaves.filter((l) => l.staffId === ownStaff.id) : [];
   const rows = leaves.map((l) => ({
     ...l,
-    staffName: sMap[l.staffId]?.name || l.staffId,
-    designation: sMap[l.staffId]?.designation || '',
+    staffName: sMap[l.staffId].name,
+    designation: sMap[l.staffId].designation || '',
   }));
   res.json({ success: true, data: [...rows].reverse() });
 }
@@ -349,13 +349,13 @@ export async function listPayroll(req, res) {
   const state = db.read();
   const sMap = Object.fromEntries(state.staff.map((s) => [s.id, s]));
   const ownStaff = req.user.role === USER_ROLES.TEACHER ? state.staff.find((st) => st.id === req.user.staffId || (st.email && st.email.toLowerCase() === (req.user.email || '').toLowerCase())) : null;
-  let sourcePayrolls = state.payrolls;
+  let sourcePayrolls = state.payrolls.filter((p) => Boolean(sMap[p.staffId]));
   if (req.user.role === USER_ROLES.TEACHER) sourcePayrolls = ownStaff ? sourcePayrolls.filter((p) => p.staffId === ownStaff.id) : [];
   let list = sourcePayrolls.map((p) => ({
     ...p,
-    staffName: sMap[p.staffId]?.name || p.staffId,
-    employeeCode: sMap[p.staffId]?.employeeCode || '',
-    designation: sMap[p.staffId]?.designation || '',
+    staffName: sMap[p.staffId].name,
+    employeeCode: sMap[p.staffId].employeeCode || '',
+    designation: sMap[p.staffId].designation || '',
   }));
   if (month) list = list.filter((p) => p.month === month);
   const targetMonth = month || curMonth;

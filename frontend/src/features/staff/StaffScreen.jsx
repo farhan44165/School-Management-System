@@ -133,32 +133,32 @@ export default function StaffScreen() {
           <div className="px-4 py-3 border-b border-slate-100 font-bold text-slate-800">My Monthly Salary Slips</div>
           <table className="w-full text-left">
             <thead>
-              <tr className="bg-slate-50 border-b text-[11px] text-slate-500 uppercase whitespace-nowrap">
-                <th className="py-3 px-4">Month</th>
-                <th className="py-3 px-4">Basic</th>
-                <th className="py-3 px-4">Allowances</th>
-                <th className="py-3 px-4">Deductions</th>
-                <th className="py-3 px-4">Net Salary</th>
-                <th className="py-3 px-4">Method</th>
-                <th className="py-3 px-4">Received Date &amp; Time</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Slip</th>
+              <tr className="bg-slate-50 border-b text-[10px] text-slate-500 uppercase tracking-wide whitespace-nowrap">
+                <th className="py-2.5 px-2.5">Month</th>
+                <th className="py-2.5 px-2.5">Basic</th>
+                <th className="py-2.5 px-2.5">Allowances</th>
+                <th className="py-2.5 px-2.5">Deductions</th>
+                <th className="py-2.5 px-2.5">Net Salary</th>
+                <th className="py-2.5 px-2.5">Method</th>
+                <th className="py-2.5 px-2.5">Received</th>
+                <th className="py-2.5 px-2.5">Status</th>
+                <th className="py-2.5 px-2.5 text-right">Slip</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {payrolls.map((p) => (
                 <tr key={p.id} className="hover:bg-slate-50/70">
-                  <td className="py-3 px-4 font-mono font-semibold">{p.month}</td>
-                  <td className="py-3 px-4">{formatPKR(p.basicSalary)}</td>
-                  <td className="py-3 px-4">{formatPKR(p.allowances)}</td>
-                  <td className="py-3 px-4 text-rose-600">{p.deductions > 0 ? `-${formatPKR(p.deductions)}` : '-'}</td>
-                  <td className="py-3 px-4 font-bold text-slate-900">{formatPKR(p.netSalary)}</td>
-                  <td className="py-3 px-4">{p.paymentMethod}</td>
-                  <td className="py-3 px-4 font-mono text-[11px] text-slate-600">{p.paidAt || p.paidDate || '—'}</td>
-                  <td className="py-3 px-4"><Badge label={p.status} /></td>
-                  <td className="py-3 px-4 text-right">
+                  <td className="py-2.5 px-2.5 font-mono font-semibold whitespace-nowrap">{p.month}</td>
+                  <td className="py-2.5 px-2.5 whitespace-nowrap">{formatPKR(p.basicSalary)}</td>
+                  <td className="py-2.5 px-2.5 whitespace-nowrap">{formatPKR(p.allowances)}</td>
+                  <td className="py-2.5 px-2.5 text-rose-600 whitespace-nowrap">{p.deductions > 0 ? `-${formatPKR(p.deductions)}` : '-'}</td>
+                  <td className="py-2.5 px-2.5 font-bold text-slate-900 whitespace-nowrap">{formatPKR(p.netSalary)}</td>
+                  <td className="py-2.5 px-2.5 whitespace-nowrap">{p.paymentMethod}</td>
+                  <td className="py-2.5 px-2.5 font-mono text-[11px] text-slate-600 whitespace-nowrap">{p.paidAt || p.paidDate || '—'}</td>
+                  <td className="py-2.5 px-2.5 whitespace-nowrap"><Badge label={p.status} /></td>
+                  <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
                     <button onClick={() => setSalarySlip(p)} className="text-primary-700 hover:underline inline-flex items-center gap-1 font-semibold">
-                      <Printer className="w-3.5 h-3.5" /> Print Slip
+                      <Printer className="w-3.5 h-3.5" /> Slip
                     </button>
                   </td>
                 </tr>
@@ -409,31 +409,31 @@ export default function StaffScreen() {
           <div className="bg-white border rounded-xl shadow-sm overflow-x-auto thin-scroll">
             <table className="w-full text-left">
               <thead>
-                <tr className="bg-slate-50 border-b text-[11px] text-slate-500 uppercase whitespace-nowrap">
-                  <th className="py-3 px-4">Code</th>
-                  <th className="py-3 px-4">Employee</th>
-                  <th className="py-3 px-4">Basic</th>
-                  <th className="py-3 px-4">Allowances</th>
-                  <th className="py-3 px-4">Deductions</th>
-                  <th className="py-3 px-4">Net Salary</th>
-                  <th className="py-3 px-4">Method</th>
-                  <th className="py-3 px-4">Received Date &amp; Time</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                <tr className="bg-slate-50 border-b text-[10px] text-slate-500 uppercase tracking-wide">
+                  <th className="py-2.5 px-2.5 whitespace-nowrap">Code</th>
+                  <th className="py-2.5 px-2.5">Employee</th>
+                  <th className="py-2.5 px-2.5 whitespace-nowrap">Basic</th>
+                  <th className="py-2.5 px-2.5 whitespace-nowrap">Allowances</th>
+                  <th className="py-2.5 px-2.5 whitespace-nowrap">Deductions</th>
+                  <th className="py-2.5 px-2.5 whitespace-nowrap">Net Salary</th>
+                  <th className="py-2.5 px-2.5 whitespace-nowrap">Method</th>
+                  <th className="py-2.5 px-2.5">Received</th>
+                  <th className="py-2.5 px-2.5 whitespace-nowrap">Status</th>
+                  <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {filteredPayrolls.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono whitespace-nowrap">{p.employeeCode}</td>
-                    <td className="py-3 px-4 font-semibold whitespace-nowrap">{p.staffName}</td>
-                    <td className="py-3 px-4 whitespace-nowrap">{formatPKR(p.basicSalary)}</td>
-                    <td className="py-3 px-4 whitespace-nowrap">{formatPKR(p.allowances)}</td>
-                    <td className="py-3 px-4 whitespace-nowrap text-rose-600">{p.deductions > 0 ? `-${formatPKR(p.deductions)}` : '-'}</td>
-                    <td className="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">{formatPKR(p.netSalary)}</td>
-                    <td className="py-3 px-4 whitespace-nowrap">{p.paymentMethod}</td>
-                    <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-600">{p.paidAt || p.paidDate || '—'}</td>
-                    <td className="py-3 px-4 whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 font-mono text-[11px] whitespace-nowrap">{p.employeeCode}</td>
+                    <td className="py-2.5 px-2.5 font-semibold max-w-[140px] truncate" title={p.staffName}>{p.staffName}</td>
+                    <td className="py-2.5 px-2.5 whitespace-nowrap">{formatPKR(p.basicSalary)}</td>
+                    <td className="py-2.5 px-2.5 whitespace-nowrap">{formatPKR(p.allowances)}</td>
+                    <td className="py-2.5 px-2.5 whitespace-nowrap text-rose-600">{p.deductions > 0 ? `-${formatPKR(p.deductions)}` : '-'}</td>
+                    <td className="py-2.5 px-2.5 font-bold text-slate-900 whitespace-nowrap">{formatPKR(p.netSalary)}</td>
+                    <td className="py-2.5 px-2.5 whitespace-nowrap">{p.paymentMethod}</td>
+                    <td className="py-2.5 px-2.5 font-mono text-[11px] text-slate-600 whitespace-nowrap">{p.paidAt || p.paidDate || '—'}</td>
+                    <td className="py-2.5 px-2.5 whitespace-nowrap">
                       {isPrincipalOrAdmin ? (
                         <select
                           value={p.status}
@@ -445,7 +445,7 @@ export default function StaffScreen() {
                               dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Status update failed.' }));
                             }
                           }}
-                          className="px-2 py-1 border rounded-lg bg-white text-[11px] font-semibold"
+                          className="px-1.5 py-1 border rounded-lg bg-white text-[11px] font-semibold"
                         >
                           <option value="Pending">Pending</option>
                           <option value="Paid">Paid</option>
@@ -456,8 +456,8 @@ export default function StaffScreen() {
                         <Badge label={p.status} />
                       )}
                     </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-2">
+                    <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
                         {isPrincipalOrAdmin && (
                           <button onClick={() => setEditSlip({ ...p })} className="text-slate-600 hover:text-primary-700 p-1 rounded hover:bg-slate-100" title="Edit Salary Slip">
                             <Edit className="w-3.5 h-3.5" />

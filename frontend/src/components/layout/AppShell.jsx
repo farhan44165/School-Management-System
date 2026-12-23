@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import Sidebar from './Sidebar.jsx';
 import TopBar from './TopBar.jsx';
+import MobileBottomNav from './MobileBottomNav.jsx';
 import Modal from '../ui/Modal.jsx';
 import PasswordInput from '../ui/PasswordInput.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -71,11 +72,12 @@ export default function AppShell() {
           onPasswordClick={() => setPwdOpen(true)}
           onLogout={handleLogout}
         />
-        <main className="flex-1 p-3 sm:p-5 w-full max-w-[1600px] mx-auto overflow-x-clip">
+        <main className="flex-1 p-3 pb-20 sm:p-5 sm:pb-20 lg:pb-5 w-full max-w-[1600px] mx-auto overflow-x-clip">
           <div key={location.pathname} className="animate-fade-in">
             <Outlet />
           </div>
         </main>
+        <MobileBottomNav user={user} onMoreClick={() => setSidebarOpen(true)} />
       </div>
 
       <Modal open={pwdOpen} onClose={() => { setPwdOpen(false); setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' }); }} title="Change Password" maxWidth="max-w-md">

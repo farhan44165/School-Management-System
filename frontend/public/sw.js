@@ -46,8 +46,8 @@ self.addEventListener('fetch', (event) => {
           const cached = await caches.match(request);
           if (cached) return cached;
           return new Response(
-            JSON.stringify({ success: true, offlineFallback: true, data: [] }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } }
+            JSON.stringify({ success: false, offlineFallback: true, message: 'You are offline and this data is not cached yet.' }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } }
           );
         })
     );

@@ -85,28 +85,28 @@ export default function TeacherDashboardView({ user, school, activeSessionName }
   return (
     <div className="space-y-5">
       {/* Hero Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-teal-900 rounded-2xl p-6 text-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-semibold mb-2">
+      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-teal-900 rounded-2xl p-4 sm:p-6 text-white shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-4">
+          <div className="min-w-0">
+            <div className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[10px] sm:text-[11px] font-semibold mb-2">
               <span>SESSION {activeSessionName || '2026-2027'}</span>
               <span>·</span>
               <span>{formatPKDate(today)} (PKT)</span>
             </div>
-            <h1 className="text-2xl font-bold">{school?.schoolName || 'My School'} — Teacher Portal</h1>
-            <p className="text-xs text-slate-300 mt-1">
+            <h1 className="text-lg sm:text-2xl font-bold leading-tight break-words">{school?.schoolName || 'My School'} — Teacher Portal</h1>
+            <p className="text-xs text-slate-300 mt-1 leading-relaxed">
               Welcome back, <strong>{user?.name}</strong>. Manage your class attendance, marks, timetable, and daily check-in.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link to="/student-attendance" className="px-3.5 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5">
-              <UserCheck className="w-3.5 h-3.5" /> Student Attendance
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
+            <Link to="/student-attendance" className="col-span-2 sm:col-span-1 justify-center px-3.5 py-2.5 sm:py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5">
+              <UserCheck className="w-3.5 h-3.5 shrink-0" /> Student Attendance
             </Link>
-            <Link to="/results" className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5">
-              <ClipboardList className="w-3.5 h-3.5" /> Enter Marks
+            <Link to="/results" className="justify-center px-3.5 py-2.5 sm:py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5">
+              <ClipboardList className="w-3.5 h-3.5 shrink-0" /> Enter Marks
             </Link>
-            <Link to="/staff" className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5">
-              <Award className="w-3.5 h-3.5" /> My Payslip
+            <Link to="/staff" className="justify-center px-3.5 py-2.5 sm:py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5">
+              <Award className="w-3.5 h-3.5 shrink-0" /> My Payslip
             </Link>
           </div>
         </div>
@@ -139,12 +139,12 @@ export default function TeacherDashboardView({ user, school, activeSessionName }
               </div>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <button
               type="button"
               disabled={checking || Boolean(todayRec?.inTime)}
               onClick={() => handleCheck('checkin')}
-              className="flex-1 py-2 px-3 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5"
+              className="flex-1 py-2.5 sm:py-2 px-3 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5"
             >
               <LogIn className="w-3.5 h-3.5" /> {todayRec?.inTime ? 'Checked In' : 'Check In Now'}
             </button>
@@ -152,7 +152,7 @@ export default function TeacherDashboardView({ user, school, activeSessionName }
               type="button"
               disabled={checking || !todayRec?.inTime || Boolean(todayRec?.outTime)}
               onClick={() => handleCheck('checkout')}
-              className="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5"
+              className="flex-1 py-2.5 sm:py-2 px-3 bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" /> {todayRec?.outTime ? 'Checked Out' : 'Check Out'}
             </button>
@@ -212,13 +212,13 @@ export default function TeacherDashboardView({ user, school, activeSessionName }
       </div>
 
       {/* Recent School Announcements */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-primary-600" />
-            <h2 className="text-sm font-bold text-slate-900">Recent Announcements & Alerts</h2>
+      <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <MessageSquare className="w-4 h-4 text-primary-600 shrink-0" />
+            <h2 className="text-sm font-bold text-slate-900 truncate">Recent Announcements &amp; Alerts</h2>
           </div>
-          <Link to="/communication" className="text-xs font-semibold text-primary-600 hover:underline">Open Communication →</Link>
+          <Link to="/communication" className="text-xs font-semibold text-primary-600 hover:underline shrink-0">Open Communication →</Link>
         </div>
         {announcements.length === 0 ? (
           <div className="text-xs text-slate-400">No announcements yet.</div>

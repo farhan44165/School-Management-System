@@ -24,7 +24,7 @@ export function listTimetable(req, res) {
     ...t,
     className: cMap[t.classId] || t.classId,
     subjectName: subMap[t.subjectId] || t.subjectId,
-    teacherName: stfMap[t.teacherId] || t.teacherId,
+    teacherName: stfMap[t.teacherId] || 'Unassigned',
   }));
   if (classId) rows = rows.filter((r) => r.classId === classId);
   if (teacherId) rows = rows.filter((r) => r.teacherId === teacherId);

@@ -28,7 +28,7 @@ export function listAttendance(req, res) {
   const usrMap = Object.fromEntries((state.users || []).map((u) => [u.id, u.name]));
 
   let list = state.attendance
-    .filter((a) => a.type === 'staff')
+    .filter((a) => a.type === 'staff' && Boolean(stfMap[a.targetId]))
     .map((a) => {
       const stf = stfMap[a.targetId];
       const isWorking = a.status === 'Present' || a.status === 'Late';
@@ -36,12 +36,12 @@ export function listAttendance(req, res) {
       return {
         ...a,
         inTime: resolvedIn,
-        staffName: stf?.name || a.targetId,
-        employeeCode: stf?.employeeCode || '',
-        designation: stf?.designation || '',
-        department: stf?.department || '',
-        phone: stf?.phone || '',
-        photoUrl: stf?.photoUrl || '',
+        staffName: stf.name,
+        employeeCode: stf.employeeCode || '',
+        designation: stf.designation || '',
+        department: stf.department || '',
+        phone: stf.phone || '',
+        photoUrl: stf.photoUrl || '',
         markedByName: a.markedByName || usrMap[a.markedBy] || '',
       };
     });
@@ -208,7 +208,9 @@ export function attendanceReport(req, res) {
       dailyDetails: {},
     };
   }
+  const people = Object.fromEntries(state.staff.map((p) => [p.id, p]));
   for (const r of rows) {
+    if (!people[r.targetId]) continue;
     if (!map[r.targetId]) {
       map[r.targetId] = {
         targetId: r.targetId,
@@ -232,7 +234,6 @@ export function attendanceReport(req, res) {
       remarks: r.remarks || '',
     };
   }
-  const people = Object.fromEntries(state.staff.map((p) => [p.id, p]));
 
   const report = Object.values(map).map((item) => {
     const p = people[item.targetId];

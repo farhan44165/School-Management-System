@@ -73,8 +73,10 @@ export function listStudentAttendance(req, res) {
     }
   }
 
-  let list = (state.studentAttendance || []).map((a) => {
-    const std = stdMap[a.studentId];
+  let list = (state.studentAttendance || [])
+    .filter((a) => Boolean(stdMap[a.studentId]))
+    .map((a) => {
+      const std = stdMap[a.studentId];
     const resolvedClassId = a.classId || std?.classId || '';
     const resolvedSection = a.section || std?.section || '';
     const markedAt = a.markedAt || getLatestHistoryField(a, 'at') || a.updatedAt || '';
