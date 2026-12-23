@@ -1,0 +1,46 @@
+# ── Dependencies ──────────────────────────────────────────
+node_modules/
+
+# ── Build output ───────────────────────────────────────────
+frontend/dist/
+frontend/.vite/
+
+# ── Logs & temporary files ───────────────────────────────
+*.log
+npm-debug.log*
+*.tmp
+*.cache
+*.swp
+*~
+
+# ── OS ────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Environment / secrets ─────────────────────────────────
+# .env.example IS committed (safe template, no real secrets)
+.env
+backend/.env
+
+# ── Local JSON database (all school data lives in Supabase now)
+# Keep the file locally but never commit it — it contains
+# student CNICs, phone numbers and bcrypt password hashes.
+data/school-db.json
+data/backups/
+data/uploads/
+data/.jwt-secret
+school-data-backup.json
+*-backup*.json
+
+# ── Test temp data ─────────────────────────────────────────
+/tmp/sms_test_*/
+
+# ── IDE and editor files ───────────────────────────────────
+.vscode/
+.idea/
+*.iml
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln

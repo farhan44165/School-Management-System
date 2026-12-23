@@ -1,0 +1,381 @@
+/* Self-hosted Inter (Latin, woff2 only — woff2 is supported by 97%+ browsers) */
+/* Writing @font-face directly so the legacy .woff fallback files are not bundled */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/inter/files/inter-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('@fontsource/inter/files/inter-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('@fontsource/inter/files/inter-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource/inter/files/inter-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, input, select, textarea, button {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  body {
+    @apply antialiased text-slate-800;
+    background-color: #F4F7FB;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Prevent awkward multi-line table header wrapping across the entire app */
+  table {
+    width: 100%;
+  }
+  table th {
+    @apply whitespace-nowrap;
+  }
+  /* Fit data tables cleanly on a single screen without horizontal scrolling */
+  main table {
+    table-layout: auto;
+  }
+  main table th,
+  main table td {
+    @apply px-2.5 py-2;
+  }
+  @media (min-width: 1024px) {
+    main .overflow-x-auto > table {
+      font-size: 11.5px;
+    }
+    main .overflow-x-auto > table th {
+      font-size: 10.5px;
+    }
+  }
+
+  /* Consistent clean focus & border polish on form controls */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="date"],
+  input[type="month"],
+  input[type="time"],
+  input[type="search"],
+  input[type="tel"],
+  input[type="url"],
+  select,
+  textarea {
+    @apply border-slate-200 transition-colors duration-150;
+  }
+
+  input[type="text"]:focus,
+  input[type="email"]:focus,
+  input[type="password"]:focus,
+  input[type="number"]:focus,
+  input[type="date"]:focus,
+  input[type="month"]:focus,
+  input[type="time"]:focus,
+  input[type="search"]:focus,
+  input[type="tel"]:focus,
+  input[type="url"]:focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: #11999D;
+    box-shadow: 0 0 0 3px rgba(17, 153, 157, 0.14);
+  }
+
+  /* Prevent background scroll when a modal is open */
+  body.modal-open {
+    overflow: hidden;
+  }
+}
+
+@layer components {
+  /* ── Reusable form field base ─────────────────────────── */
+  .field {
+    @apply w-full px-3 py-2 border border-slate-200 rounded-lg bg-white text-xs text-slate-800 transition-colors duration-150;
+  }
+  .field:focus {
+    outline: none;
+    border-color: #11999D;
+    box-shadow: 0 0 0 3px rgba(17, 153, 157, 0.14);
+  }
+  .field:disabled {
+    @apply bg-slate-50 text-slate-400 cursor-not-allowed;
+  }
+
+  /* ── Reusable button variants ────────────────────────── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply btn bg-primary-600 hover:bg-primary-700 text-white shadow-sm;
+  }
+  .btn-secondary {
+    @apply btn bg-slate-100 hover:bg-slate-200 text-slate-700;
+  }
+  .btn-danger {
+    @apply btn bg-rose-600 hover:bg-rose-700 text-white;
+  }
+  .btn-ghost {
+    @apply btn bg-transparent hover:bg-slate-100 text-slate-600;
+  }
+
+  /* ── Card base ───────────────────────────────────────── */
+  .card {
+    @apply bg-white border border-slate-200 rounded-xl shadow-sm;
+  }
+  .card-header {
+    @apply px-5 py-3.5 border-b border-slate-200 flex items-center justify-between;
+  }
+  .card-body {
+    @apply p-5;
+  }
+}
+
+/* Sleek thin dark scrollbar for sidebar */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.45);
+}
+
+/* Sleek thin scrollbar for tables & panels */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.thin-scroll::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+
+@keyframes sms-skeleton-sweep {
+  0% {
+    transform: translateX(-100%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes sms-skeleton-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #e7edf4 0%, #eef3f8 50%, #e4ebf2 100%);
+  animation: sms-skeleton-pulse 2.2s ease-in-out infinite;
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.25) 20%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(17, 153, 157, 0.14) 68%,
+    transparent 100%
+  );
+  transform: translateX(-100%) skewX(-18deg);
+  animation: sms-skeleton-sweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: inherit;
+}
+
+/* Smooth UI Animations */
+@keyframes sms-fade-in {
+  from {
+    transform: translateY(4px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sms-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes sms-dropdown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-fade-in {
+  animation: sms-fade-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-scale-in {
+  animation: sms-scale-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-dropdown {
+  animation: sms-dropdown 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-scale-in,
+  .animate-dropdown,
+  .skeleton-shimmer,
+  .skeleton-shimmer::after {
+    animation: none !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .id-card-print {
+    margin: 12mm auto !important;
+    page-break-inside: avoid !important;
+  }
+  .print-sheet {
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  .print-sheet table {
+    width: 100% !important;
+    font-size: 10px !important;
+  }
+  .print-sheet th,
+  .print-sheet td {
+    padding: 5px 6px !important;
+  }
+
+  /* Isolate printable modal so only the selected record prints */
+  body.modal-print-active * {
+    visibility: hidden !important;
+  }
+  body.modal-print-active .printable-modal-backdrop {
+    position: fixed !important;
+    inset: 0 !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    visibility: visible !important;
+  }
+  body.modal-print-active .printable-modal,
+  body.modal-print-active .printable-modal * {
+    visibility: visible !important;
+  }
+  body.modal-print-active .printable-modal {
+    position: static !important;
+    width: 100% !important;
+    max-width: 720px !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+  body.modal-print-active .printable-modal .no-print {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Better page breaks for multi-record prints */
+  .page-break-before {
+    page-break-before: always !important;
+  }
+  .page-break-after {
+    page-break-after: always !important;
+  }
+  .avoid-break {
+    page-break-inside: avoid !important;
+  }
+
+  /* Ensure table borders appear in print */
+  .print-sheet table,
+  .print-sheet th,
+  .print-sheet td {
+    border-color: #94a3b8 !important;
+  }
+}
