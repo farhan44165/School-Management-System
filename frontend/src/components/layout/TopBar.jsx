@@ -266,7 +266,7 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
           role="status"
           aria-label={isOnline ? 'Online' : 'Offline'}
           title={isOnline ? 'Online' : 'Offline'}
-          className={`hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
+          className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
           isOnline
             ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
             : 'bg-rose-50 text-rose-600 border-rose-200'
