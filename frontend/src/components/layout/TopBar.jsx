@@ -14,23 +14,23 @@ import { formatPKDateFriendly, karachiToday, matchesSearch, ROLE_NAMES } from '.
 const DISMISSED_KEY = 'pk_sms_dismissed_notifs';
 const READ_KEY = 'pk_sms_read_notifs';
 
-function getModuleRoute(moduleName = '') {
+function getModuleRoute(moduleName = '', role = '') {
   const m = String(moduleName).toLowerCase();
   if (m.includes('studentattendance') || m.includes('student attendance')) return '/student-attendance';
   if (m.includes('student') || m.includes('admission')) return '/students';
   if (m.includes('academic') || m.includes('class') || m.includes('subject')) return '/academics';
   if (m.includes('attendance')) return '/attendance';
-  if (m.includes('fee')) return '/fees';
-  if (m.includes('finance') || m.includes('expense') || m.includes('income')) return '/finance';
+  if (m.includes('fee')) return role === ROLE_NAMES.TEACHER ? '/' : '/fees';
+  if (m.includes('finance') || m.includes('expense') || m.includes('income')) return role === ROLE_NAMES.TEACHER ? '/' : '/finance';
   if (m.includes('staff') || m.includes('payroll') || m.includes('leave')) return '/staff';
   if (m.includes('exam') || m.includes('result')) return '/examinations';
   if (m.includes('timetable')) return '/timetable';
   if (m.includes('event') || m.includes('holiday')) return '/events';
   if (m.includes('complaint')) return '/complaints';
   if (m.includes('communication') || m.includes('message')) return '/communication';
-  if (m.includes('document')) return '/documents';
-  if (m.includes('setting') || m.includes('user') || m.includes('backup')) return '/settings';
-  return '/records';
+  if (m.includes('document')) return role === ROLE_NAMES.TEACHER ? '/' : '/documents';
+  if (m.includes('setting') || m.includes('user') || m.includes('backup')) return role === ROLE_NAMES.TEACHER ? '/' : '/settings';
+  return role === ROLE_NAMES.TEACHER ? '/' : '/records';
 }
 
 const EMPTY = [];
@@ -372,7 +372,7 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
                     const isRead = readIds.includes(a.id);
                     return (
                       <div key={a.id}
-                        onClick={() => { markOneAsRead(a.id); setNotifOpen(false); navigate(getModuleRoute(a.module)); }}
+                        onClick={() => { markOneAsRead(a.id); setNotifOpen(false); navigate(getModuleRoute(a.module, user?.role)); }}
                         className={`group flex items-start gap-3 px-4 py-3 hover:bg-slate-50 cursor-pointer transition-colors ${
                           !isRead ? 'bg-primary-50/30' : ''
                         }`}

@@ -581,7 +581,7 @@ export default function TimetableScreen() {
                       </button>
                     )}
                   </div>
-                  <div className="relative grid grid-cols-3 gap-2.5">
+                  <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5">
                       <div className="text-[11px] text-primary-100/85 flex items-center gap-1"><Clock className="w-3 h-3" /> Periods</div>
                       <div className="text-xl font-bold mt-0.5">{daySlots.length}</div>
@@ -598,7 +598,7 @@ export default function TimetableScreen() {
                 </div>
 
                 {/* Day selector pills */}
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
                   {DAYS.map((day) => {
                     const active = selectedDay === day;
                     return (

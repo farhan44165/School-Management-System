@@ -245,6 +245,7 @@ export async function createStudent(req, res, next) {
         user: req.user,
         action: 'STUDENT_ADMITTED',
         module: 'Students',
+        targetStaffId: cls.sectionTeachers?.[rec.section] || '',
         details: `Admitted ${rec.name} (Roll #${rec.rollNo}, ${rec.admissionNo}) in ${cls.name}-${rec.section}.`,
       });
       return rec;

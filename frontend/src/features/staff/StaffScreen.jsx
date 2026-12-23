@@ -545,7 +545,7 @@ export default function StaffScreen() {
             </div>
             <div className="sm:col-span-2">
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Select Staff Role *</label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {[
                   { id: 'Teacher', label: 'Teacher', isT: true, desig: 'Subject Teacher' },
                   { id: 'Office Staff', label: 'Office Staff', isT: false, desig: 'Accounts Clerk' },
@@ -765,7 +765,7 @@ export default function StaffScreen() {
               <div><span className="text-slate-400">Joining Date:</span> <strong>{viewStf.joiningDate || '—'}</strong></div>
               <div className="col-span-2"><span className="text-slate-400">Address:</span> <strong>{viewStf.address || '—'}</strong></div>
             </div>
-            <div className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center">
               <div className="p-2.5 bg-white border rounded-lg">
                 <div className="text-[11px] text-slate-400">Basic Salary</div>
                 <div className="font-bold text-slate-800 mt-0.5">{formatPKR(viewStf.basicSalary)}</div>
@@ -782,7 +782,7 @@ export default function StaffScreen() {
             {(viewStf.documents || []).length > 0 && (
               <div className="space-y-1.5">
                 <div className="font-semibold text-slate-700">Attached Documents ({viewStf.documents.length})</div>
-                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {viewStf.documents.map((doc) => (
                     <a key={doc.id} href={getDocUrl(doc)} target="_blank" rel="noreferrer" className="border rounded-lg p-1.5 bg-slate-50 hover:bg-white text-center block">
                       {isImageDoc(doc) ? (

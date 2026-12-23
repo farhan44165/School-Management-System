@@ -1459,11 +1459,11 @@ export default function AttendanceScreen() {
               </table>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto thin-scroll">
               <table className="w-full text-[11px]">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                   <tr>
-                    <th className="px-3 py-2.5 text-left sticky left-0 bg-slate-50 z-10 min-w-[160px]">Staff Member</th>
+                    <th className="px-2 sm:px-3 py-2.5 text-left sticky left-0 bg-slate-50 z-10 min-w-[120px] sm:min-w-[160px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Staff Member</th>
                     {monthDays.map((d) => (
                       <th
                         key={d.iso}
@@ -1487,8 +1487,8 @@ export default function AttendanceScreen() {
                   ) : (
                     filteredMonthlyRows.map((r) => (
                       <tr key={r.targetId} className="hover:bg-slate-50/70">
-                        <td className="px-3 py-2 sticky left-0 bg-white z-10 border-r border-slate-100">
-                          <div className="font-semibold text-slate-900 truncate max-w-[145px]">{r.name}</div>
+                        <td className="px-2 sm:px-3 py-2 sticky left-0 bg-white z-10 border-r border-slate-100 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
+                          <div className="font-semibold text-slate-900 truncate max-w-[110px] sm:max-w-[145px]">{r.name}</div>
                           <div className="text-[10px] text-slate-400 font-mono">{r.code}</div>
                         </td>
                         {monthDays.map((d) => {

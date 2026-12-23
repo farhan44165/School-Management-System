@@ -511,114 +511,123 @@ export default function StudentAttendanceScreen() {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-wrap items-end gap-3 no-print">
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">Class</label>
-          <select
-            value={classId}
-            onChange={(e) => {
-              setClassId(e.target.value);
-              setSection('');
-            }}
-            className="px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium min-w-[135px]"
-          >
-            {teacherClasses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">Section</label>
-          <select
-            value={section}
-            onChange={(e) => setSection(e.target.value)}
-            className="px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium min-w-[120px]"
-          >
-            <option value="">All Sections</option>
-            {sections.map((sec) => (
-              <option key={sec} value={sec}>
-                Section {sec}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {tab === 'daily' ? (
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Date (PKT)</label>
-            <input
-              type="date"
-              value={date}
-              max={today}
-              onChange={(e) => handleDateChange(e.target.value)}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium"
-            />
+      <div className="bg-white rounded-xl border border-slate-200 p-3 sm:p-3.5 space-y-2.5 sm:space-y-3 no-print">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-wrap lg:items-end gap-2.5 sm:gap-3">
+          <div className="min-w-0">
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Class</label>
+            <select
+              value={classId}
+              onChange={(e) => {
+                setClassId(e.target.value);
+                setSection('');
+              }}
+              className="w-full lg:w-auto lg:min-w-[135px] px-2.5 sm:px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium bg-white"
+            >
+              {teacherClasses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
           </div>
-        ) : (
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Month</label>
-            <input
-              type="month"
-              value={month}
-              max={currentMonth}
-              onChange={(e) => handleMonthChange(e.target.value)}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium"
-            />
+
+          <div className="min-w-0">
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Section</label>
+            <select
+              value={section}
+              onChange={(e) => setSection(e.target.value)}
+              className="w-full lg:w-auto lg:min-w-[120px] px-2.5 sm:px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium bg-white"
+            >
+              <option value="">All Sections</option>
+              {sections.map((sec) => (
+                <option key={sec} value={sec}>
+                  Section {sec}
+                </option>
+              ))}
+            </select>
           </div>
-        )}
 
-        <div className="flex-1 min-w-[200px]">
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">Search Student</label>
-          <SearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder={isTeacher ? 'Search student name, roll no, or father name...' : 'Search student name, roll no, admission no, or father name...'}
-          />
-        </div>
-
-        <div className="flex items-center gap-2 ml-auto">
-          {tab === 'monthly' && (
-            <>
-              <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setMonthlyView('summary')}
-                  className={`px-2.5 py-2 text-xs font-semibold flex items-center gap-1 ${
-                    monthlyView === 'summary' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <List className="w-3.5 h-3.5" /> Summary
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMonthlyView('matrix')}
-                  className={`px-2.5 py-2 text-xs font-semibold flex items-center gap-1 border-l border-slate-200 ${
-                    monthlyView === 'matrix' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" /> Day Grid
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLowAttOnly((v) => !v)}
-                className={`px-3 py-2 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-colors ${
-                  lowAttOnly
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                <AlertTriangle className="w-3.5 h-3.5" /> Below 75%
-              </button>
-            </>
+          {tab === 'daily' ? (
+            <div className="col-span-2 sm:col-span-1 min-w-0">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Date (PKT)</label>
+              <input
+                type="date"
+                value={date}
+                max={today}
+                onChange={(e) => handleDateChange(e.target.value)}
+                className="w-full lg:w-auto px-2.5 sm:px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium bg-white"
+              />
+            </div>
+          ) : (
+            <div className="col-span-2 sm:col-span-1 min-w-0">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Month</label>
+              <input
+                type="month"
+                value={month}
+                max={currentMonth}
+                onChange={(e) => handleMonthChange(e.target.value)}
+                className="w-full lg:w-auto px-2.5 sm:px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium bg-white"
+              />
+            </div>
           )}
+
+          <div className="col-span-2 sm:col-span-1 lg:flex-1 lg:min-w-[200px] min-w-0">
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Search Student</label>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder={isTeacher ? 'Name, roll no, father...' : 'Name, roll, adm no...'}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
+            {tab === 'monthly' && (
+              <>
+                <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden bg-white">
+                  <button
+                    type="button"
+                    onClick={() => setMonthlyView('summary')}
+                    className={`px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-semibold flex items-center gap-1 ${
+                      monthlyView === 'summary' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <List className="w-3.5 h-3.5" /> Summary
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMonthlyView('matrix')}
+                    className={`px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-semibold flex items-center gap-1 border-l border-slate-200 ${
+                      monthlyView === 'matrix' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" /> Day Grid
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLowAttOnly((v) => !v)}
+                  className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-colors ${
+                    lowAttOnly
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" /> Below 75%
+                </button>
+              </>
+            )}
+            {tab === 'daily' && (
+              <span className="text-[11px] text-slate-500">
+                {selectedClassObj?.name || 'Class'}{section ? ` · Sec ${section}` : ''} · {formatPKDate(date)}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5"
+            className="ml-auto px-3 sm:px-3.5 py-1.5 sm:py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
           >
             <Printer className="w-3.5 h-3.5" /> {tab === 'monthly' ? 'Print Summary' : 'Print List'}
           </button>
@@ -1266,11 +1275,11 @@ export default function StudentAttendanceScreen() {
               </table>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto thin-scroll">
               <table className="w-full text-[11px]">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                   <tr>
-                    <th className="px-3 py-2.5 text-left sticky left-0 bg-slate-50 z-10 min-w-[160px]">Student</th>
+                    <th className="px-2 sm:px-3 py-2.5 text-left sticky left-0 bg-slate-50 z-10 min-w-[120px] sm:min-w-[160px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Student</th>
                     {monthDays.map((d) => (
                       <th
                         key={d.iso}
@@ -1294,8 +1303,8 @@ export default function StudentAttendanceScreen() {
                   ) : (
                     filteredMonthlyRows.map((r) => (
                       <tr key={r.studentId} className="hover:bg-slate-50/70">
-                        <td className="px-3 py-2 sticky left-0 bg-white z-10 border-r border-slate-100">
-                          <div className="font-semibold text-slate-900 truncate max-w-[145px]">{r.studentName}</div>
+                        <td className="px-2 sm:px-3 py-2 sticky left-0 bg-white z-10 border-r border-slate-100 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
+                          <div className="font-semibold text-slate-900 truncate max-w-[110px] sm:max-w-[145px]">{r.studentName}</div>
                           <div className="text-[10px] text-slate-400 font-mono">{isTeacher ? `Roll #${r.rollNo ?? '—'}` : `${r.admissionNo} · Roll #${r.rollNo ?? '—'}`}</div>
                         </td>
                         {monthDays.map((d) => {

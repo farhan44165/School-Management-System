@@ -415,6 +415,7 @@ export async function generatePayroll(req, res, next) {
         user: req.user,
         action: 'PAYROLL_GENERATED',
         module: 'Staff',
+        targetStaffId: staffId || '',
         details: `Generated ${created} payroll(s) for ${month}; ${onLeaveSkipped.length} on leave held.`,
       });
       return { created, onLeaveSkipped, month };
@@ -458,6 +459,7 @@ export async function updatePayroll(req, res, next) {
         user: req.user,
         action: 'PAYROLL_UPDATED',
         module: 'Staff',
+        targetStaffId: pr.staffId,
         details: `Updated payroll for ${stf?.name || pr.staffId} (${pr.month}): ${pr.status} (${pr.netSalary} PKR).`,
       });
       return pr;

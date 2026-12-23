@@ -281,7 +281,7 @@ export default function StudentsScreen() {
             {(profile.documents || []).length > 0 && (
               <div className="space-y-1.5">
                 <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Student Documents ({profile.documents.length})</div>
-                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {profile.documents.map((doc) => (
                     <a key={doc.id} href={getDocUrl(doc)} target="_blank" rel="noreferrer" className="border rounded-lg p-1.5 bg-slate-50 hover:bg-white text-center block">
                       {isImageDoc(doc) ? (

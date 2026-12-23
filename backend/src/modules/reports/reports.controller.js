@@ -228,20 +228,18 @@ function buildNotificationsForUser(state, user = {}, today = todayKarachiISO()) 
         return true;
       }
       if (['STUDENT_ADMITTED', 'LEAVE_APPROVED', 'LEAVE_REJECTED', 'TIMETABLE_SLOT_ASSIGNED'].includes(action)) {
-        return (staffId && log.targetStaffId === staffId) || (nameLower && String(log.details || '').toLowerCase().includes(nameLower));
+        return Boolean(staffId && log.targetStaffId === staffId);
       }
-      if (['PAYROLL_GENERATED', 'PAYROLL_UPDATED', 'PAYROLL_BULK_UPDATED'].includes(action)) {
-        if (staffId && log.targetStaffId === staffId) return true;
-        if (action === 'PAYROLL_GENERATED' && staffId) {
-          return (state.payrolls || []).some((p) => p.staffId === staffId);
-        }
-        return false;
+      if (['PAYROLL_GENERATED', 'PAYROLL_UPDATED'].includes(action)) {
+        return Boolean(staffId && log.targetStaffId === staffId);
       }
       if (['COMPLAINT_REPLIED', 'COMPLAINT_STATUS_UPDATED'].includes(action)) {
         return log.targetUserId === userId && log.userId !== userId;
       }
       if (action === 'CLASS_TEACHERS_UPDATED') {
-        return nameLower && String(log.details || '').toLowerCase().includes(nameLower);
+        if (!staffId) return false;
+        if (log.targetStaffId === staffId) return true;
+        return Array.isArray(log.meta?.teacherIds) && log.meta.teacherIds.includes(staffId);
       }
       return false;
     }

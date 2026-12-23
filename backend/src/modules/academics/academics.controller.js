@@ -429,11 +429,16 @@ export async function updateClassAssignments(req, res, next) {
             section: a.section ? String(a.section).trim().toUpperCase() : '',
           }));
       }
+      const teacherIds = Array.from(new Set([
+        ...Object.values(cls.sectionTeachers || {}),
+        ...(cls.subjectAssignments || []).map((a) => a.teacherId),
+      ].filter(Boolean)));
       db.appendAudit(draft, {
         user: req.user,
         action: 'CLASS_TEACHERS_UPDATED',
         module: 'Academics',
         details: `Updated Class Teacher & Subject Teacher mappings for ${cls.name}.`,
+        meta: { teacherIds },
       });
       return cls;
     });
