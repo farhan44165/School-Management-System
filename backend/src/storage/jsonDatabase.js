@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import bcrypt from 'bcryptjs';
 import { BACKUP_FOLDER, DB_FILE_PATH, UPLOADS_FOLDER } from '../config/env.js';
 import { buildInitialSeed } from './initialSeed.js';
 import { compactDateParts, timestampKarachi, uid } from '../utils/dateKarachi.js';
@@ -11,35 +12,56 @@ import { ensureRollNumbers } from '../utils/rollNo.js';
  * fee structures, and academic sessions — everything else is wiped to zero.
  * No dummy students, no dummy staff, no demo data whatsoever.
  */
-function buildBlankState(currentState) {
+function buildBlankState() {
   const seed = buildInitialSeed();
-  // Keep the current admin user if it exists, otherwise use the seed admin
-  const currentAdmin = (currentState?.users || []).find((u) => u.role === 'School Admin');
-  const adminUser = currentAdmin || seed.users.find((u) => u.role === 'School Admin');
+  const adminUser = {
+    id: 'usr_admin',
+    name: 'ADMIN',
+    email: 'admin@school.edu.pk',
+    phone: '',
+    role: 'School Admin',
+    staffId: '',
+    assignedClasses: [],
+    assignedSubjects: [],
+    passwordHash: bcrypt.hashSync('Admin@123', 10),
+    status: 'Active',
+    createdAt: timestampKarachi(),
+    lastLogin: null,
+  };
+
+  const defaultSettings = {
+    ...seed.settings,
+    schoolName: 'My School',
+    tagline: '',
+    registrationNo: '',
+    address: '',
+    city: '',
+    province: '',
+    phone: '',
+    mobile: '',
+    email: '',
+    website: '',
+    logoUrl: '',
+    timetableSlots: [],
+  };
 
   return {
     meta: {
       schemaVersion: 2,
-      schoolCode:    currentState?.meta?.schoolCode || 'MY-SCHOOL',
-      lastUpdated:   timestampKarachi(),
+      schoolCode: 'MY-SCHOOL',
+      lastUpdated: timestampKarachi(),
       nextAdmissionSeq: 1,
-      nextInvoiceSeq:   1001,
-      nextReceiptSeq:   5001,
+      nextInvoiceSeq: 1001,
+      nextReceiptSeq: 5001,
       lastAutoBillingMonth: null,
       lastAutoPayrollMonth: null,
     },
-    // Keep current school settings (name, address etc.) but clear logoUrl and
-    // timetableSlots — the logo file is deleted separately by the controller,
-    // and the timetable itself is wiped so stale slot config would cause UI issues.
-    settings: currentState?.settings
-      ? { ...currentState.settings, logoUrl: '', timetableSlots: [] }
-      : seed.settings,
-    users:    adminUser ? [adminUser] : [],
-    // Keep structural/reference data so the school doesn't have to recreate everything
-    academicSessions: currentState?.academicSessions || seed.academicSessions,
-    classes:          currentState?.classes          || seed.classes,
-    subjects:         currentState?.subjects         || seed.subjects,
-    feeStructures:    currentState?.feeStructures    || seed.feeStructures,
+    settings: defaultSettings,
+    users: [adminUser],
+    academicSessions: seed.academicSessions,
+    classes: seed.classes,
+    subjects: seed.subjects,
+    feeStructures: seed.feeStructures,
     // Wipe all transactional data
     staff:             [],
     students:          [],

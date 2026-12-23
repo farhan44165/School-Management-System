@@ -11,6 +11,7 @@
  * so no controller needs to know which backend is active.
  */
 
+import bcrypt from 'bcryptjs';
 import { supabase } from './supabaseClient.js';
 import { ensureRollNumbers } from '../utils/rollNo.js';
 
@@ -990,8 +991,20 @@ export class SupabaseDatabase {
       const { buildInitialSeed } = await import('./initialSeed.js');
       const seed = buildInitialSeed();
 
-      const currentAdmin = (this.state?.users || []).find((u) => u.role === 'School Admin');
-      const adminUser = currentAdmin || seed.users.find((u) => u.role === 'School Admin');
+      const adminUser = {
+        id: 'usr_admin',
+        name: 'ADMIN',
+        email: 'admin@school.edu.pk',
+        phone: '',
+        role: 'School Admin',
+        staffId: '',
+        assignedClasses: [],
+        assignedSubjects: [],
+        passwordHash: bcrypt.hashSync('Admin@123', 10),
+        status: 'Active',
+        createdAt: timestampKarachi(),
+        lastLogin: null,
+      };
 
       // ── Tables to fully truncate ────────────────────────────────────────────
       // These are cleared unconditionally — no rows survive.
@@ -1033,28 +1046,47 @@ export class SupabaseDatabase {
         if (error) throw new Error(`[Supabase:reset] Failed to clear table "${table}": ${error.message}`);
       }
 
-      // ── Keep structural data, wipe logoUrl and timetableSlots from settings ─
-      const keptSettings = { ...(this.state?.settings || seed.settings), logoUrl: '', timetableSlots: [] };
+      // ── Reset settings to default "My School" state ────────────────────────
+      const keptSettings = {
+        ...seed.settings,
+        schoolName: 'My School',
+        tagline: '',
+        registrationNo: '',
+        address: '',
+        city: '',
+        province: '',
+        phone: '',
+        mobile: '',
+        email: '',
+        website: '',
+        logoUrl: '',
+        timetableSlots: [],
+      };
 
-      // ── Users: keep only the admin, delete all others ───────────────────────
-      if (adminUser) {
-        // Delete every user whose id is NOT the admin's id.
-        const { error: userDelErr } = await supabase
-          .from('users')
-          .delete()
-          .neq('id', adminUser.id);
-        if (userDelErr) throw new Error(`[Supabase:reset] Failed to clear non-admin users: ${userDelErr.message}`);
-      } else {
-        // No admin found — wipe all users (the seed will recreate one on next boot if needed).
-        const { error: userDelErr } = await supabase.from('users').delete().not('id', 'is', null);
-        if (userDelErr) throw new Error(`[Supabase:reset] Failed to clear users: ${userDelErr.message}`);
-      }
+      // ── Users: wipe all users, recreate default School Admin ───────────────
+      const { error: userDelErr } = await supabase.from('users').delete().not('id', 'is', null);
+      if (userDelErr) throw new Error(`[Supabase:reset] Failed to clear users: ${userDelErr.message}`);
+      const { error: userInsErr } = await supabase.from('users').insert([{
+        id: adminUser.id,
+        name: adminUser.name,
+        email: adminUser.email,
+        phone: adminUser.phone,
+        role: adminUser.role,
+        staff_id: null,
+        assigned_classes: [],
+        assigned_subjects: [],
+        password_hash: adminUser.passwordHash,
+        status: adminUser.status,
+        created_at: adminUser.createdAt,
+        last_login: null,
+      }]);
+      if (userInsErr) throw new Error(`[Supabase:reset] Failed to create default admin user: ${userInsErr.message}`);
 
       // ── Reset meta sequences ────────────────────────────────────────────────
       const { error: metaErr } = await supabase.from('meta').upsert([{
         id: 'singleton',
         schema_version:          2,
-        school_code:             this.state?.meta?.schoolCode || 'MY-SCHOOL',
+        school_code:             'MY-SCHOOL',
         last_updated:            timestampKarachi(),
         next_admission_seq:      1,
         next_invoice_seq:        1001,
@@ -1094,7 +1126,7 @@ export class SupabaseDatabase {
       const blank = {
         meta: {
           schemaVersion:        2,
-          schoolCode:           this.state?.meta?.schoolCode || 'MY-SCHOOL',
+          schoolCode:           'MY-SCHOOL',
           lastUpdated:          timestampKarachi(),
           nextAdmissionSeq:     1,
           nextInvoiceSeq:       1001,
