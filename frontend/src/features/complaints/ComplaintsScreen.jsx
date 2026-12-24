@@ -26,14 +26,14 @@ const CATEGORIES = [
   'IT / Equipment',
 ];
 
-const STATUS_OPTIONS = ['Open', 'In Progress', 'Resolved', 'Closed'];
+const STATUS_OPTIONS = ['Open', 'In Progress', 'Resolved'];
 
 const statusStyle = (s) => {
-  if (s === 'Open')        return { pill: 'bg-rose-100 text-rose-700 border border-rose-200',      dot: 'bg-rose-500' };
-  if (s === 'In Progress') return { pill: 'bg-amber-100 text-amber-700 border border-amber-200',   dot: 'bg-amber-500' };
-  if (s === 'Resolved')    return { pill: 'bg-emerald-100 text-emerald-700 border border-emerald-200', dot: 'bg-emerald-500' };
-  if (s === 'Closed')      return { pill: 'bg-slate-100 text-slate-500 border border-slate-200',   dot: 'bg-slate-400' };
-  return                          { pill: 'bg-slate-100 text-slate-600 border border-slate-200',   dot: 'bg-slate-400' };
+  if (s === 'Open')        return { pill: 'bg-rose-100 text-rose-700 border border-rose-200',      accent: 'border-l-rose-500', marker: 'bg-rose-50 text-rose-600' };
+  if (s === 'In Progress') return { pill: 'bg-amber-100 text-amber-700 border border-amber-200',   accent: 'border-l-amber-500', marker: 'bg-amber-50 text-amber-600' };
+  if (s === 'Resolved')    return { pill: 'bg-emerald-100 text-emerald-700 border border-emerald-200', accent: 'border-l-emerald-500', marker: 'bg-emerald-50 text-emerald-600' };
+  if (s === 'Closed')      return { pill: 'bg-slate-100 text-slate-500 border border-slate-200',   accent: 'border-l-slate-400', marker: 'bg-slate-50 text-slate-500' };
+  return                          { pill: 'bg-slate-100 text-slate-600 border border-slate-200',   accent: 'border-l-slate-400', marker: 'bg-slate-50 text-slate-500' };
 };
 
 export default function ComplaintsScreen() {
@@ -57,7 +57,7 @@ export default function ComplaintsScreen() {
   });
 
   const { data: recRes } = useGetComplaintRecipientsQuery();
-  const { data: cmpRes, isLoading } = useGetComplaintsQuery({ status: statusFilter, search });
+  const { data: cmpRes, isLoading } = useGetComplaintsQuery({ search });
   const [createComplaint,  { isLoading: creating }]       = useCreateComplaintMutation();
   const [updateComplaint,  { isLoading: savingEdit }]     = useUpdateComplaintMutation();
   const [deleteComplaint,  { isLoading: deletingCmp }]    = useDeleteComplaintMutation();
@@ -66,7 +66,10 @@ export default function ComplaintsScreen() {
 
   const principals  = recRes?.data?.principals  || [];
   const officeStaff = recRes?.data?.officeStaff || [];
-  const complaints  = cmpRes?.data || [];
+  const allComplaints = cmpRes?.data || [];
+  const complaints = statusFilter
+    ? allComplaints.filter((complaint) => complaint.status === statusFilter)
+    : allComplaints;
 
   const activeComplaint = useMemo(
     () => complaints.find((c) => c.id === activeId) || null,
@@ -152,7 +155,6 @@ export default function ComplaintsScreen() {
   };
 
   // ── Counts ────────────────────────────────────────────────────
-  const allComplaints = cmpRes?.data || [];
   const counts = {
     total:      allComplaints.length,
     open:       allComplaints.filter((c) => c.status === 'Open').length,
@@ -161,7 +163,7 @@ export default function ComplaintsScreen() {
   };
 
   const kpis = [
-    { label: 'Total',       value: counts.total,      color: 'text-slate-900',  bg: 'bg-slate-50',   icon: <BarChart3   className="w-4 h-4 text-slate-400" />,  filter: '' },
+    { label: 'Total',       value: counts.total,      color: 'text-slate-800',   bg: 'bg-white',     icon: <BarChart3    className="w-4 h-4 text-slate-400" />,  filter: '' },
     { label: 'Open',        value: counts.open,       color: 'text-rose-600',   bg: 'bg-rose-50',    icon: <AlertCircle className="w-4 h-4 text-rose-400" />,   filter: 'Open' },
     { label: 'In Progress', value: counts.inProgress, color: 'text-amber-600',  bg: 'bg-amber-50',   icon: <Clock       className="w-4 h-4 text-amber-400" />,  filter: 'In Progress' },
     { label: 'Resolved',    value: counts.resolved,   color: 'text-emerald-700',bg: 'bg-emerald-50', icon: <CheckCircle2 className="w-4 h-4 text-emerald-500" />,filter: 'Resolved' },
@@ -187,29 +189,32 @@ export default function ComplaintsScreen() {
         )}
       />
 
-      {/* ── KPI Strip — 4 clickable filter buttons ── */}
-      <div className="grid grid-cols-4 gap-2.5">
-        {kpis.map((k) => (
-          <button
-            key={k.label}
-            type="button"
-            onClick={() => setStatusFilter(statusFilter === k.filter ? '' : k.filter)}
-            className={`${k.bg} border rounded-xl p-3 text-left transition-all ${
-              statusFilter === k.filter
-                ? 'border-primary-400 ring-2 ring-primary-200 shadow-sm'
-                : 'border-slate-200 hover:border-slate-300 hover:shadow-sm'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-1">
-              {k.icon}
-              {statusFilter === k.filter && (
-                <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
-              )}
-            </div>
-            <div className={`text-lg font-bold ${k.color}`}>{k.value}</div>
-            <div className="text-[11px] text-slate-500 truncate">{k.label}</div>
-          </button>
-        ))}
+      {/* ── Complaint summary filters ── */}
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+        {kpis.map((k) => {
+          const selected = Boolean(k.filter) && statusFilter === k.filter;
+          return (
+            <button
+              key={k.label}
+              type="button"
+              onClick={() => setStatusFilter(selected ? '' : k.filter)}
+              className={`${k.bg} border rounded-xl p-2 sm:p-4 text-left transition-all ${
+                selected
+                  ? 'border-primary-400 ring-2 ring-primary-200 shadow-sm'
+                  : 'border-slate-200 hover:border-slate-300 hover:shadow-sm'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-1 sm:mb-1.5">
+                <span className="[&>svg]:w-3.5 [&>svg]:h-3.5 sm:[&>svg]:w-4 sm:[&>svg]:h-4">{k.icon}</span>
+                {selected && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
+                )}
+              </div>
+              <div className={`text-base sm:text-xl font-bold leading-tight ${k.color}`}>{k.value}</div>
+              <div className="text-[9px] leading-tight sm:text-xs text-slate-500 truncate" title={k.label}>{k.label}</div>
+            </button>
+          );
+        })}
       </div>
 
       {/* ── Search + Status filter ── */}
@@ -256,72 +261,88 @@ export default function ComplaintsScreen() {
           )}
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+        <div className="space-y-3">
           {complaints.map((c) => {
             const ss = statusStyle(c.status);
             return (
               <div
                 key={c.id}
-                className="p-3.5 hover:bg-slate-50/70 transition-colors cursor-pointer"
+                className={`w-full bg-white border border-slate-200 border-l-4 ${ss.accent} rounded-xl p-2 sm:p-4 hover:shadow-md transition-all cursor-pointer`}
                 onClick={() => { setActiveId(c.id); setReplyText(''); }}
               >
-                <div className="flex items-start gap-3">
-                  {/* Status dot */}
-                  <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${ss.dot}`} />
-
-                  <div className="flex-1 min-w-0">
-                    {/* Row 1: ticket + badges */}
-                    <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                      <span className="font-mono text-[11px] font-bold text-primary-700">{c.ticketNo}</span>
-                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${ss.pill}`}>{c.status}</span>
+                <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,0.9fr)] xl:grid-cols-[minmax(155px,0.8fr)_minmax(230px,1.4fr)_minmax(280px,1.25fr)_auto] gap-1 sm:gap-3 xl:gap-4 items-center">
+                  <div className="min-w-0 flex items-center gap-1.5 sm:gap-2.5">
+                    <span className={`hidden sm:flex w-9 h-9 rounded-lg shrink-0 items-center justify-center ${ss.marker}`}>
+                      <MessageSquareWarning className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[8px] sm:text-[11px] font-bold text-primary-700 truncate">{c.ticketNo}</span>
+                        <span className={`px-1 py-0.5 rounded-full text-[8px] sm:px-1.5 sm:text-[10px] font-semibold ${ss.pill}`}>{c.status}</span>
+                      </div>
                       {c.priority === 'Urgent' && (
-                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700 border border-rose-200">🔴 Urgent</span>
+                        <span className="inline-block mt-1 px-1 py-0.5 rounded-full text-[8px] sm:px-1.5 sm:text-[10px] font-semibold bg-rose-100 text-rose-700 border border-rose-200">Urgent</span>
                       )}
-                    </div>
-                    {/* Subject */}
-                    <div className="font-semibold text-slate-900 text-[13px] truncate">{c.subject}</div>
-                    {/* Meta */}
-                    <div className="flex flex-wrap gap-x-3 gap-y-0 text-[11px] text-slate-400 mt-0.5">
-                      <span>{c.category}</span>
-                      <span>From <strong className="text-slate-600">{c.submittedByName}</strong></span>
-                      <span>To <strong className="text-slate-600">{c.recipientName}</strong></span>
-                      <span>{c.createdAt}</span>
                     </div>
                   </div>
 
-                  {/* Right side */}
-                  <div className="flex flex-col items-end gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                    {(c.replies || []).length > 0 && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                        <MessageCircle className="w-3 h-3" /> {c.replies.length}
-                      </span>
-                    )}
-                    <div className="flex items-center gap-1">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-slate-900 text-[10px] sm:text-sm truncate">{c.subject}</h3>
+                    <p className="mt-0.5 sm:mt-1 text-[9px] sm:text-xs text-slate-500 leading-relaxed line-clamp-2">{c.description}</p>
+                  </div>
+
+                  <div className="min-w-0 grid grid-cols-3 gap-x-1 sm:gap-x-3 gap-y-1 bg-slate-50/80 border border-slate-100 rounded-lg px-1 sm:px-3 py-1.5 sm:py-2">
+                    <div className="min-w-0">
+                      <div className="text-[6px] sm:text-[9px] uppercase tracking-wide text-slate-400 truncate">Category</div>
+                      <div className="text-[7px] sm:text-[11px] font-medium text-slate-700 truncate" title={c.category}>{c.category}</div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[6px] sm:text-[9px] uppercase tracking-wide text-slate-400 truncate">By</div>
+                      <div className="text-[7px] sm:text-[11px] font-medium text-slate-700 truncate" title={c.submittedByName}>{c.submittedByName}</div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[6px] sm:text-[9px] uppercase tracking-wide text-slate-400 truncate">To</div>
+                      <div className="text-[7px] sm:text-[11px] font-medium text-slate-700 truncate" title={c.recipientName}>{c.recipientName}</div>
+                    </div>
+                  </div>
+
+                  <div className="min-w-0 flex flex-col items-end gap-1 xl:border-l xl:border-slate-100 xl:pl-4" onClick={(e) => e.stopPropagation()}>
+                    <span className="hidden sm:block text-[10px] text-slate-400 whitespace-nowrap">{c.createdAt}</span>
+                    <span className="sm:hidden text-[7px] text-slate-400 whitespace-nowrap" title={c.createdAt}>{c.createdAt.split(' ')[0]}</span>
+                    <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                      {(c.replies || []).length > 0 && (
+                        <span className="hidden sm:inline-flex mr-1 items-center gap-1 text-[10px] text-slate-500">
+                          <MessageCircle className="w-3 h-3" /> {c.replies.length}
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={() => { setActiveId(c.id); setReplyText(''); }}
-                        className="px-2 py-1 rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 font-semibold text-[10px] inline-flex items-center gap-1 border border-primary-100"
+                        className="p-1 sm:px-2.5 sm:py-1 rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 font-semibold text-[11px] inline-flex items-center gap-1 border border-primary-100"
+                        aria-label="View complaint discussion"
                       >
-                        <MessageCircle className="w-3 h-3" /> View
+                        <MessageCircle className="w-3 h-3" /><span className="hidden sm:inline">View</span>
                       </button>
                       {canEdit(c) && (
                         <button
                           type="button"
                           onClick={() => setEditing({ ...c })}
-                          className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-primary-700"
+                          className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-primary-700 sm:p-1.5"
                           title="Edit"
+                          aria-label="Edit complaint"
                         >
-                          <Edit className="w-3.5 h-3.5" />
+                          <Edit className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                         </button>
                       )}
                       {canDelete(c) && (
                         <button
                           type="button"
                           onClick={() => setDeleting(c)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          className="p-1 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 sm:p-1.5"
                           title="Delete"
+                          aria-label="Delete complaint"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                         </button>
                       )}
                     </div>

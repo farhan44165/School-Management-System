@@ -3,7 +3,7 @@ import { db } from '../../storage/db.js';
 import { timestampKarachi, todayKarachiISO, uid } from '../../utils/dateKarachi.js';
 import { hasText } from '../../utils/inputCheck.js';
 
-const VALID_STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed'];
+const VALID_STATUSES = ['Open', 'In Progress', 'Resolved'];
 
 export function getRecipients(req, res) {
   const state = db.read();

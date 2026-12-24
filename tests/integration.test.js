@@ -708,6 +708,7 @@ async function main() {
     const stat = await call('PATCH', `/complaints/${compId}/status`, { status: 'Resolved' }, staffTok);
     assert.equal(stat.status, 200);
     assert.equal(stat.data.data.status, 'Resolved');
+    assert.equal((await call('PATCH', `/complaints/${compId}/status`, { status: 'Closed' }, staffTok)).status, 400);
   });
 
   await check('Office Staff can assign Class Incharge, edit marks after 1h lock, and Class Incharge views full DMC + 4-role Notification Matrix', async () => {
