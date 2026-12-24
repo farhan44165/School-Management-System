@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Camera, CheckCircle2, Edit, Eye, FileText, Printer, Search, Trash2, UserCheck, X } from 'lucide-react';
+import { Camera, CheckCircle2, Edit, Eye, FileText, Printer, Search, SlidersHorizontal, Trash2, UserCheck, X } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { pushToast } from '../../components/ui/toastSlice.js';
-import { useClearDocumentLogsMutation, useDeleteDocumentLogMutation, useGetClassesQuery, useGetDocumentLogsQuery, useGetSettingsQuery, useGetStudentQuery, useGetStudentsQuery, useLogDocumentMutation, useUpdateStudentMutation, useUploadFileMutation } from '../../services/smsApi.js';
+import { useClearDocumentLogsMutation, useDeleteDocumentLogMutation, useGetClassesQuery, useGetDocumentLogsQuery, useGetSettingsQuery, useGetStudentQuery, useGetStudentsQuery, useGetStaffQuery, useLogDocumentMutation, useUpdateStudentMutation, useUploadFileMutation } from '../../services/smsApi.js';
 import Modal from '../../components/ui/Modal.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import PageHeader from '../../components/ui/PageHeader.jsx';
@@ -11,11 +11,12 @@ import { TableSkeleton } from '../../components/ui/Skeleton.jsx';
 import { compressImageFile, formatCNICInput, formatPakPhoneInput, formatPKDate, formatPKR, karachiToday, matchesSearch } from '../../utils/pkHelpers.js';
 
 const DOC_TYPES = [
-  { id: 'idcard', label: 'Student ID Card' },
-  { id: 'admission', label: 'Admission Form' },
-  { id: 'fee', label: 'Fee Challan / Receipt' },
-  { id: 'leaving', label: 'School Leaving Certificate (SLC)' },
-  { id: 'bonafide', label: 'Character / Bonafide Certificate' },
+  { id: 'idcard',    label: 'Student ID Card',                   target: 'student' },
+  { id: 'staffcard', label: 'Staff / Teacher ID Card',           target: 'staff'   },
+  { id: 'admission', label: 'Admission Form',                    target: 'student' },
+  { id: 'fee',       label: 'Fee Challan / Receipt',             target: 'student' },
+  { id: 'leaving',   label: 'School Leaving Certificate (SLC)',  target: 'student' },
+  { id: 'bonafide',  label: 'Character / Bonafide Certificate',  target: 'student' },
 ];
 
 const EMPTY = []; // stable reference so effects/memos don't re-run every render
@@ -29,12 +30,19 @@ export default function DocumentsScreen() {
   const [search, setSearch] = useState('');
   const [studentId, setStudentId] = useState('');
   const [selectedInvoiceId, setSelectedInvoiceId] = useState('');
+  const [staffId, setStaffId] = useState('');
+  const [staffSearch, setStaffSearch] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
+  const [studentLimit, setStudentLimit] = useState(25);
+  const [studentPage, setStudentPage] = useState(1);
+  const [showCustomize, setShowCustomize] = useState(false);
 
   const { data: clsRes } = useGetClassesQuery();
   const { data: stdRes, isLoading } = useGetStudentsQuery({ limit: 1000 });
   const { data: setRes } = useGetSettingsQuery();
   const { data: detailRes } = useGetStudentQuery(studentId, { skip: !studentId });
   const { data: docLogRes } = useGetDocumentLogsQuery();
+  const { data: staffRes } = useGetStaffQuery();
   const { isPrincipalOrAdmin, isOfficeStaff } = useAuth();
   const canEditStudent = isPrincipalOrAdmin || isOfficeStaff;
   const [logDocument] = useLogDocumentMutation();
@@ -48,6 +56,15 @@ export default function DocumentsScreen() {
   const allStudents = stdRes?.data || EMPTY;
   const school = setRes?.data?.settings;
   const activeClassObj = classes.find((c) => c.id === classId);
+  const allStaff = staffRes?.data || EMPTY;
+  const isStaffDoc = DOC_TYPES.find((d) => d.id === docType)?.target === 'staff';
+
+  const filteredStaff = useMemo(() => {
+    if (!staffSearch.trim()) return allStaff;
+    return allStaff.filter((s) => matchesSearch(staffSearch, s.name, s.employeeCode, s.phone, s.designation));
+  }, [allStaff, staffSearch]);
+
+  const selectedStaff = staffId ? (allStaff.find((s) => s.id === staffId) || null) : null;
 
   const filteredStudents = useMemo(() => {
     let list = allStudents;
@@ -58,6 +75,9 @@ export default function DocumentsScreen() {
     }
     return list;
   }, [allStudents, classId, section, search]);
+
+  // Reset to page 1 whenever filters change
+  useEffect(() => { setStudentPage(1); }, [classId, section, search]);
 
   const student = studentId ? (allStudents.find((s) => s.id === studentId) || null) : null;
   const studentInvoices = detailRes?.data?.invoices || [];
@@ -96,51 +116,46 @@ export default function DocumentsScreen() {
         title="Printable School Documents"
         subtitle="Search any student by Class, Section, Name, Roll No, or Phone to generate and print official documents"
         actions={
-          activeTab === 'generate' ? (
+          (activeTab === 'generate' && (student || selectedStaff)) ? (
           <div className="flex flex-wrap gap-2">
             <button
               onClick={async () => {
-                if (!student) return;
+                if (!student && !selectedStaff) return;
                 const docTitle = DOC_TYPES.find((d) => d.id === docType)?.label || docType;
                 try {
                   await logDocument({
-                    docType,
-                    docTitle,
-                    certNo: certFields.certNo,
-                    studentId: student.id,
-                    studentName: student.name,
-                    admissionNo: student.admissionNo,
-                    classId: student.classId,
-                    className: student.className,
-                    section: student.section,
+                    docType, docTitle, certNo: certFields.certNo,
+                    studentId: student?.id || '',
+                    studentName: student?.name || selectedStaff?.name || '',
+                    admissionNo: student?.admissionNo || selectedStaff?.employeeCode || '',
+                    classId: student?.classId || '',
+                    className: student?.className || selectedStaff?.designation || '',
+                    section: student?.section || '',
                     certFields: (docType === 'leaving' || docType === 'bonafide') ? certFields : null,
                     invoiceId: docType === 'fee' ? selectedInvoiceId : '',
                   }).unwrap();
-                  dispatch(pushToast({ message: `Saved ${docTitle} record for ${student.name}.` }));
+                  dispatch(pushToast({ message: `Saved ${docTitle} record for ${student?.name || selectedStaff?.name}.` }));
                 } catch (err) {
                   dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Failed to save document record.' }));
                 }
               }}
-              disabled={!student}
-              className="px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 disabled:opacity-50"
+              className="px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
             >
               <CheckCircle2 className="w-4 h-4 text-primary-600" /> Save to Record
             </button>
             <button
               onClick={async () => {
-                if (student) {
+                if (student || selectedStaff) {
                   const docTitle = DOC_TYPES.find((d) => d.id === docType)?.label || docType;
                   try {
                     await logDocument({
-                      docType,
-                      docTitle,
-                      certNo: certFields.certNo,
-                      studentId: student.id,
-                      studentName: student.name,
-                      admissionNo: student.admissionNo,
-                      classId: student.classId,
-                      className: student.className,
-                      section: student.section,
+                      docType, docTitle, certNo: certFields.certNo,
+                      studentId: student?.id || '',
+                      studentName: student?.name || selectedStaff?.name || '',
+                      admissionNo: student?.admissionNo || selectedStaff?.employeeCode || '',
+                      classId: student?.classId || '',
+                      className: student?.className || selectedStaff?.designation || '',
+                      section: student?.section || '',
                       certFields: (docType === 'leaving' || docType === 'bonafide') ? certFields : null,
                       invoiceId: docType === 'fee' ? selectedInvoiceId : '',
                     }).unwrap();
@@ -148,8 +163,7 @@ export default function DocumentsScreen() {
                 }
                 window.print();
               }}
-              disabled={!student}
-              className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 disabled:opacity-50"
+              className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
             >
               <Printer className="w-4 h-4" /> Print / Save PDF
             </button>
@@ -189,137 +203,235 @@ export default function DocumentsScreen() {
 
           {activeTab === 'generate' && (
           <>
-          {/* Document Controls & Smart Student Search */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 mb-6 space-y-4 text-xs no-print shadow-sm">
-            {/* Document Type Tabs */}
-            <div className="flex flex-wrap gap-2 pb-3 border-b border-slate-100">
-              {DOC_TYPES.map((d) => (
-                <button
-                  key={d.id}
-                  onClick={() => setDocType(d.id)}
-                  className={`px-3.5 py-2 rounded-lg font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                    docType === d.id ? 'bg-primary-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" /> {d.label}
-                </button>
-              ))}
-            </div>
+          {/* Document Type — hidden-scrollbar horizontal strip */}
+          <div className="flex gap-2 mb-5 overflow-x-auto hide-scroll no-print -mx-4 px-4 sm:mx-0 sm:px-0">
+            {DOC_TYPES.map((d) => (
+              <button
+                key={d.id}
+                onClick={() => { setDocType(d.id); setStudentId(''); setStaffId(''); }}
+                className={`shrink-0 px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                  docType === d.id ? 'bg-primary-600 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5 shrink-0" /> {d.label}
+              </button>
+            ))}
+          </div>
 
-            {/* Smart Class + Section + Search Student Picker */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Filter by Class</label>
-                <select
-                  value={classId}
-                  onChange={(e) => { setClassId(e.target.value); setSection(''); }}
-                  className="w-full px-3 py-2 border bg-white rounded-lg"
-                >
-                  <option value="">All Classes</option>
-                  {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Filter by Section</label>
-                <select
-                  value={section}
-                  disabled={!classId}
-                  onChange={(e) => setSection(e.target.value)}
-                  className="w-full px-3 py-2 border bg-white rounded-lg disabled:bg-slate-100 disabled:text-slate-400"
-                >
-                  <option value="">{classId ? 'All Sections' : 'Select Class First'}</option>
-                  {(activeClassObj?.sections || []).map((sec) => <option key={sec} value={sec}>Section {sec}</option>)}
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Search Student (Name, Roll/Adm No, Phone, Father)</label>
+          {/* ── STAFF picker (staffcard only) ─────────────────────── */}
+          {isStaffDoc && (
+            <div className="mb-5 no-print">
+              <div className="mb-3">
+                <label className="block text-xs text-slate-600 mb-1">Search Staff (Name, Code, Phone, Designation)</label>
                 <div className="relative">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                   <input
                     type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Type student name, admission no, or phone..."
-                    className="w-full pl-9 pr-3 py-2 border bg-white rounded-lg"
+                    value={staffSearch}
+                    onChange={(e) => setStaffSearch(e.target.value)}
+                    placeholder="Type name, employee code, or designation..."
+                    className="w-full pl-9 pr-8 py-2 border border-slate-200 bg-white rounded-lg text-xs"
                   />
-            {search && (<button type="button" onClick={() => setSearch('')} title="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X className="w-3.5 h-3.5" /></button>)}
+                  {staffSearch && (
+                    <button type="button" onClick={() => setStaffSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
-            </div>
-
-            {/* Matching Student Results List */}
-            <div>
-              <div className="text-[11px] font-semibold text-slate-500 uppercase mb-1.5">
-                Select Student ({filteredStudents.length} matching)
+              <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-2">
+                Select Staff ({filteredStaff.length} matching)
               </div>
-              <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y">
-                {filteredStudents.map((s) => {
-                  const active = student?.id === s.id;
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+                {filteredStaff.map((s) => {
+                  const active = selectedStaff?.id === s.id;
                   return (
                     <button
                       key={s.id}
                       type="button"
-                      onClick={() => setStudentId(s.id)}
-                      className={`w-full text-left px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 transition-colors ${
-                        active ? 'bg-emerald-50 border-l-4 border-primary-600' : 'hover:bg-slate-50'
-                      }`}
+                      onClick={() => {
+                        setStaffId(s.id);
+                        setTimeout(() => {
+                          document.getElementById('doc-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 100);
+                      }}
+                      className={`w-full text-left p-3 flex items-center gap-3 transition-colors ${active ? 'bg-primary-50' : 'hover:bg-slate-50'}`}
                     >
-                      <div className="flex items-center gap-2">
-                        {active && <CheckCircle2 className="w-4 h-4 text-primary-600 shrink-0" />}
-                        <div>
-                          <span className="font-semibold text-slate-900">{s.name}</span>{' '}
-                          <span className="font-mono text-[11px] text-slate-500">({s.admissionNo})</span>
-                          <div className="text-[11px] text-slate-500">Father: {s.fatherName} · {s.className} - Sec {s.section}</div>
-                        </div>
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 border overflow-hidden ${active ? 'bg-primary-600 border-primary-600 text-white' : 'bg-primary-50 border-primary-200 text-primary-700'}`}>
+                        {s.photoUrl ? <img src={s.photoUrl} alt={s.name} className="w-full h-full object-cover" /> : (s.name || 'S').charAt(0).toUpperCase()}
                       </div>
-                      <div className="text-right font-mono text-[11px] text-slate-600">
-                        <div>{s.phone}</div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold text-slate-900 text-[13px] truncate">
+                          {s.name} <span className="font-mono font-normal text-slate-400 text-[11px]">({s.employeeCode})</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5 truncate">{s.designation}{s.department ? ` · ${s.department}` : ''}</div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="font-mono text-[11px] text-slate-500">{s.phone}</span>
                         <Badge label={s.status} />
                       </div>
                     </button>
                   );
                 })}
-                {filteredStudents.length === 0 && (
-                  <div className="p-4 text-center text-slate-400">No students found matching your filters.</div>
+                {filteredStaff.length === 0 && (
+                  <div className="py-8 text-center text-slate-400 text-xs">No staff found.</div>
                 )}
               </div>
             </div>
+          )}
 
+          {/* ── STUDENT filters + picker (all non-staff docs) ───── */}
+          {!isStaffDoc && (
+            <>
+            {/* Search + Filters toggle row */}
+            <div className="flex gap-2 mb-2 no-print">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search name, roll no, admission no, father..."
+                  className="w-full pl-9 pr-8 py-2 border border-slate-200 bg-white rounded-lg text-xs"
+                />
+                {search && (
+                  <button type="button" onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                className={`shrink-0 px-3 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${showFilters ? 'bg-primary-50 border-primary-300 text-primary-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" /> Filters
+              </button>
+            </div>
+
+            {/* Collapsible Class + Section */}
+            {showFilters && (
+              <div className="flex gap-2 mb-2 no-print">
+                <select
+                  value={classId}
+                  onChange={(e) => { setClassId(e.target.value); setSection(''); }}
+                  className="flex-1 px-3 py-2 border border-slate-200 bg-white rounded-lg text-xs"
+                >
+                  <option value="">All Classes</option>
+                  {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <select
+                  value={section}
+                  disabled={!classId}
+                  onChange={(e) => setSection(e.target.value)}
+                  className="flex-1 px-3 py-2 border border-slate-200 bg-white rounded-lg text-xs disabled:bg-slate-50 disabled:text-slate-400"
+                >
+                  <option value="">{classId ? 'All Sections' : 'Class First'}</option>
+                  {(activeClassObj?.sections || []).map((sec) => <option key={sec} value={sec}>Sec {sec}</option>)}
+                </select>
+              </div>
+            )}
+
+            <div className="mb-4 no-print">
+              <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-2">
+                Select Student ({filteredStudents.length} matching)
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+                {filteredStudents.length === 0 && (
+                  <div className="py-8 text-center text-slate-400 text-xs">No students found matching your filters.</div>
+                )}
+                {filteredStudents.slice((studentPage - 1) * studentLimit, studentPage * studentLimit).map((s) => {
+                  const active = student?.id === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => {
+                        setStudentId(s.id);
+                        setTimeout(() => {
+                          document.getElementById('doc-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 100);
+                      }}
+                      className={`w-full text-left p-3 flex items-center gap-3 transition-colors ${active ? 'bg-primary-50' : 'hover:bg-slate-50'}`}
+                    >
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 border ${active ? 'bg-primary-600 border-primary-600 text-white' : 'bg-primary-50 border-primary-200 text-primary-700'}`}>
+                        {(s.name || 'S').charAt(0).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold text-slate-900 text-[13px] truncate">
+                          {s.name} <span className="font-mono font-normal text-slate-400 text-[11px]">({s.admissionNo})</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5 truncate">{s.fatherName} · {s.className} - Sec {s.section}</div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="font-mono text-[11px] text-slate-500">{s.phone}</span>
+                        <Badge label={s.status} />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Pagination bar */}
+              {filteredStudents.length > 0 && (() => {
+                const totalPages = Math.ceil(filteredStudents.length / studentLimit);
+                return (
+                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-500">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11px]">Show</span>
+                      {[25, 50, 100].map((n) => (
+                        <button key={n} type="button" onClick={() => { setStudentLimit(n); setStudentPage(1); }}
+                          className={`px-2 py-0.5 rounded font-semibold transition-colors ${studentLimit === n ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                          {n}
+                        </button>
+                      ))}
+                      <button type="button" onClick={() => { setStudentLimit(filteredStudents.length); setStudentPage(1); }}
+                        className={`px-2 py-0.5 rounded font-semibold transition-colors ${studentLimit >= filteredStudents.length ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}>
+                        All
+                      </button>
+                      <span className="text-slate-400 text-[11px] ml-1">· {filteredStudents.length} total</span>
+                    </div>
+                    {totalPages > 1 && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px]">Page {studentPage} of {totalPages}</span>
+                        <button type="button" disabled={studentPage === 1} onClick={() => setStudentPage((p) => p - 1)}
+                          className="w-6 h-6 flex items-center justify-center rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-sm">‹</button>
+                        <button type="button" disabled={studentPage === totalPages} onClick={() => setStudentPage((p) => p + 1)}
+                          className="w-6 h-6 flex items-center justify-center rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-sm">›</button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Selected Student Banner */}
             {student && (
-              <div className="bg-emerald-50/60 border border-emerald-200 rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-emerald-900 inline-flex items-center gap-1.5">
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 mb-4 no-print">
+                <span className="font-semibold text-emerald-900 text-xs inline-flex items-center gap-1.5">
                   <UserCheck className="w-4 h-4 text-emerald-700" />
-                  Selected: {student.name} ({student.admissionNo}) — {student.className} Sec {student.section}
+                  {student.name} ({student.admissionNo}) — {student.className} Sec {student.section}
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] text-emerald-800 font-mono">{student.phone}</span>
                   {canEditStudent && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingStudent({ ...student })}
-                      className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-primary-700 border border-emerald-300 rounded-md text-[11px] font-semibold inline-flex items-center gap-1"
-                    >
+                    <button type="button" onClick={() => setEditingStudent({ ...student })} className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-primary-700 border border-emerald-300 rounded-md text-[11px] font-semibold inline-flex items-center gap-1">
                       <Edit className="w-3 h-3" /> Edit Student
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setStudentId('')}
-                    className="px-2 py-1 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-md text-[11px] font-semibold inline-flex items-center gap-1"
-                    title="Clear selected student"
-                  >
+                  <button type="button" onClick={() => setStudentId('')} className="px-2 py-1 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-md text-[11px] font-semibold inline-flex items-center gap-1">
                     <X className="w-3 h-3" /> Clear
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Fee Invoice selector when docType === 'fee' */}
+            {/* Fee Invoice selector */}
             {docType === 'fee' && student && (
-              <div className="pt-2 border-t flex flex-wrap items-center gap-3">
+              <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3 mb-4 no-print text-xs">
                 <label className="font-semibold text-slate-700">Select Fee Challan / Invoice:</label>
                 {studentInvoices.length > 0 ? (
-                  <select value={selectedInvoiceId} onChange={(e) => setSelectedInvoiceId(e.target.value)} className="px-3 py-2 border rounded-lg bg-white">
+                  <select value={selectedInvoiceId} onChange={(e) => setSelectedInvoiceId(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-lg bg-white">
                     {studentInvoices.map((inv) => (
                       <option key={inv.id} value={inv.id}>
                         {inv.invoiceNo} — {inv.month} ({formatPKR(inv.totalAmount)}) [{inv.status}]
@@ -332,51 +444,112 @@ export default function DocumentsScreen() {
               </div>
             )}
 
-            {/* Editable fields for SLC & Bonafide */}
-            {student && (docType === 'leaving' || docType === 'bonafide') && (
-              <div className="pt-3 border-t grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">Certificate No</label>
-                  <input type="text" value={certFields.certNo} onChange={(e) => setCertFields({ ...certFields, certNo: e.target.value })} className="w-full px-3 py-1.5 border rounded-lg font-mono" />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">Issue Date</label>
-                  <input type="date" value={certFields.issueDate} onChange={(e) => setCertFields({ ...certFields, issueDate: e.target.value })} className="w-full px-3 py-1.5 border rounded-lg" />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">Conduct & Character</label>
-                  <input type="text" value={certFields.conduct} onChange={(e) => setCertFields({ ...certFields, conduct: e.target.value })} className="w-full px-3 py-1.5 border rounded-lg" />
-                </div>
-                {docType === 'leaving' ? (
-                  <>
+            {/* ── Customize Document panel (all types when student selected) ── */}
+            {student && (
+              <div className="bg-white border border-slate-200 rounded-xl mb-4 no-print overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowCustomize((v) => !v)}
+                  className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5"><Edit className="w-3.5 h-3.5 text-primary-600" /> Customize Document</span>
+                  <span className={`text-slate-400 transition-transform duration-200 ${showCustomize ? 'rotate-180' : ''}`}>▼</span>
+                </button>
+                {showCustomize && (
+                  <div className="border-t border-slate-100 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    {/* Fields for ALL doc types */}
                     <div>
-                      <label className="block text-[11px] text-slate-500 mb-1">Reason for Leaving</label>
-                      <input type="text" value={certFields.reason} onChange={(e) => setCertFields({ ...certFields, reason: e.target.value })} className="w-full px-3 py-1.5 border rounded-lg" />
+                      <label className="block text-[11px] text-slate-500 mb-1">Issue Date</label>
+                      <input type="date" value={certFields.issueDate} onChange={(e) => setCertFields({ ...certFields, issueDate: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-500 mb-1">Dues Clearance Statement</label>
-                      <input type="text" value={certFields.duesNote} onChange={(e) => setCertFields({ ...certFields, duesNote: e.target.value })} className="w-full px-3 py-1.5 border rounded-lg" />
+                      <label className="block text-[11px] text-slate-500 mb-1">Certificate / Ref No</label>
+                      <input type="text" value={certFields.certNo} onChange={(e) => setCertFields({ ...certFields, certNo: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono" />
                     </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-500 mb-1">Principal Remarks</label>
-                      <input type="text" value={certFields.remarks} onChange={(e) => setCertFields({ ...certFields, remarks: e.target.value })} className="w-full px-3 py-1.5 border rounded-lg" />
-                    </div>
-                  </>
-                ) : (
-                  <div className="sm:col-span-3">
-                    <label className="block text-[11px] text-slate-500 mb-1">Purpose of Bonafide Certificate</label>
-                    <input type="text" value={certFields.bonafidePurpose} onChange={(e) => setCertFields({ ...certFields, bonafidePurpose: e.target.value })} className="w-full px-3 py-1.5 border rounded-lg" />
+
+                    {/* SLC + Bonafide */}
+                    {(docType === 'leaving' || docType === 'bonafide') && (
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-1">Conduct & Character</label>
+                        <input type="text" value={certFields.conduct} onChange={(e) => setCertFields({ ...certFields, conduct: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" />
+                      </div>
+                    )}
+                    {docType === 'leaving' && (
+                      <>
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-1">Reason for Leaving</label>
+                          <input type="text" value={certFields.reason} onChange={(e) => setCertFields({ ...certFields, reason: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-1">Dues Clearance Note</label>
+                          <input type="text" value={certFields.duesNote} onChange={(e) => setCertFields({ ...certFields, duesNote: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-1">Principal Remarks</label>
+                          <input type="text" value={certFields.remarks} onChange={(e) => setCertFields({ ...certFields, remarks: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" />
+                        </div>
+                      </>
+                    )}
+                    {docType === 'bonafide' && (
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] text-slate-500 mb-1">Purpose of Certificate</label>
+                        <input type="text" value={certFields.bonafidePurpose} onChange={(e) => setCertFields({ ...certFields, bonafidePurpose: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" />
+                      </div>
+                    )}
+                    {/* Edit student profile link */}
+                    {canEditStudent && (
+                      <div className="sm:col-span-2 pt-1 border-t border-slate-100">
+                        <button type="button" onClick={() => setEditingStudent({ ...student })} className="inline-flex items-center gap-1.5 text-primary-700 text-[11px] font-semibold hover:underline">
+                          <Edit className="w-3 h-3" /> Edit student profile (name, photo, address, class…)
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
             )}
-          </div>
+            </>
+          )}
 
-          {!student && (
-            <div className="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-slate-500 text-xs no-print">
-              <FileText className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-              <div className="font-semibold text-slate-700 text-sm">Select a student above to generate a document</div>
-              <p className="text-[11px] text-slate-400 mt-1">Once you select a student, their document preview, certificate fields, and print/save actions will appear here.</p>
+          {/* ── PREVIEW ZONE ── */}
+          <div id="doc-preview" className="scroll-mt-16" />
+
+          {/* Staff ID Card Preview */}
+          {isStaffDoc && selectedStaff && school && (
+            <div className="flex justify-center text-xs">
+              <div className="print-sheet id-card-print bg-white border-2 border-primary-700 rounded-2xl w-full max-w-[360px] overflow-hidden shadow-md">
+                <div className="bg-gradient-to-r from-primary-700 to-emerald-800 text-white p-4 text-center">
+                  {school.logoUrl && (
+                    <img src={school.logoUrl} alt={school.schoolName} className="w-10 h-10 rounded-xl object-cover bg-white mx-auto mb-1.5 border border-white/40 shadow-sm" />
+                  )}
+                  <h3 className="font-bold text-sm uppercase tracking-wide">{school.schoolName}</h3>
+                  <p className="text-[10px] text-emerald-100 mt-0.5">{school.address}</p>
+                  <p className="text-[10px] text-emerald-200 font-semibold mt-0.5">STAFF IDENTITY CARD</p>
+                </div>
+                <div className="p-5 text-center space-y-2.5">
+                  {selectedStaff.photoUrl ? (
+                    <img src={selectedStaff.photoUrl} alt={selectedStaff.name} className="w-20 h-20 rounded-2xl object-cover border-2 border-primary-600 mx-auto shadow-sm" />
+                  ) : (
+                    <div className="w-20 h-20 rounded-2xl bg-primary-100 border-2 border-primary-600 text-primary-700 font-bold text-2xl flex items-center justify-center mx-auto">
+                      {(selectedStaff.name || 'S').split(' ').filter(Boolean).map((n) => n[0]).slice(0, 2).join('')}
+                    </div>
+                  )}
+                  <div>
+                    <div className="font-bold text-base text-slate-900">{selectedStaff.name}</div>
+                    <div className="text-primary-700 font-semibold">{selectedStaff.designation}</div>
+                  </div>
+                  <div className="bg-slate-50 p-3.5 rounded-xl text-left space-y-1.5 border border-slate-200">
+                    <div className="flex justify-between"><span className="text-slate-500">Employee Code:</span><strong className="font-mono">{selectedStaff.employeeCode}</strong></div>
+                    {selectedStaff.department && <div className="flex justify-between"><span className="text-slate-500">Department:</span><strong>{selectedStaff.department}</strong></div>}
+                    <div className="flex justify-between"><span className="text-slate-500">Phone:</span><strong className="font-mono">{selectedStaff.phone}</strong></div>
+                    {selectedStaff.email && <div className="flex justify-between"><span className="text-slate-500">Email:</span><strong className="truncate max-w-[160px]">{selectedStaff.email}</strong></div>}
+                  </div>
+                  <div className="pt-2 flex justify-between items-center text-[10px] text-slate-400">
+                    <span>{school.phone}</span>
+                    <span className="font-semibold text-slate-600">Principal Signature</span>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 

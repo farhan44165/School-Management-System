@@ -202,6 +202,15 @@
   border-radius: 9999px;
 }
 
+/* Hide scrollbar completely (e.g. horizontal pill strips) */
+.hide-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.hide-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes sms-skeleton-sweep {
   0% {
     transform: translateX(-100%) skewX(-18deg);
