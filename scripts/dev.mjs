@@ -8,7 +8,11 @@ const isWin = process.platform === 'win32';
 const npm = isWin ? 'npm.cmd' : 'npm';
 
 const run = (name, args) => {
-  const child = spawn(npm, ['--prefix', path.join(root, name), ...args], { stdio: 'inherit', shell: isWin });
+  const child = spawn(npm, args, {
+    cwd: path.join(root, name),
+    stdio: 'inherit',
+    shell: isWin,
+  });
   child.on('exit', (code) => {
     if (code) console.error(`\n[${name}] exited with code ${code}`);
     shutdown(code || 0);
