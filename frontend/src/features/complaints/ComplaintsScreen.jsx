@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { Edit, MessageSquareWarning, Plus, Send, MessageCircle, Trash2 } from 'lucide-react';
+import { Edit, MessageSquareWarning, Plus, Send, MessageCircle, Trash2, Search, X, AlertCircle, CheckCircle2, Clock, BarChart3 } from 'lucide-react';
 import {
   useCreateComplaintMutation,
   useDeleteComplaintMutation,
@@ -13,9 +13,7 @@ import {
 import { useAuth } from '../../hooks/useAuth.js';
 import { pushToast } from '../../components/ui/toastSlice.js';
 import PageHeader from '../../components/ui/PageHeader.jsx';
-import Badge from '../../components/ui/Badge.jsx';
 import Modal from '../../components/ui/Modal.jsx';
-import SearchInput from '../../components/ui/SearchInput.jsx';
 import { TableSkeleton } from '../../components/ui/Skeleton.jsx';
 import { ROLE_NAMES } from '../../utils/pkHelpers.js';
 
@@ -30,16 +28,25 @@ const CATEGORIES = [
 
 const STATUS_OPTIONS = ['Open', 'In Progress', 'Resolved', 'Closed'];
 
+const statusStyle = (s) => {
+  if (s === 'Open')        return { pill: 'bg-rose-100 text-rose-700 border border-rose-200',      dot: 'bg-rose-500' };
+  if (s === 'In Progress') return { pill: 'bg-amber-100 text-amber-700 border border-amber-200',   dot: 'bg-amber-500' };
+  if (s === 'Resolved')    return { pill: 'bg-emerald-100 text-emerald-700 border border-emerald-200', dot: 'bg-emerald-500' };
+  if (s === 'Closed')      return { pill: 'bg-slate-100 text-slate-500 border border-slate-200',   dot: 'bg-slate-400' };
+  return                          { pill: 'bg-slate-100 text-slate-600 border border-slate-200',   dot: 'bg-slate-400' };
+};
+
 export default function ComplaintsScreen() {
   const dispatch = useDispatch();
   const { user, isAdmin, isPrincipal, isOfficeStaff } = useAuth();
-  const [search, setSearch] = useState('');
+
+  const [search, setSearch]           = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [createOpen, setCreateOpen] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
-  const [activeId, setActiveId] = useState(null);
-  const [replyText, setReplyText] = useState('');
+  const [createOpen, setCreateOpen]   = useState(false);
+  const [editing, setEditing]         = useState(null);
+  const [deleting, setDeleting]       = useState(null);
+  const [activeId, setActiveId]       = useState(null);
+  const [replyText, setReplyText]     = useState('');
   const [form, setForm] = useState({
     recipientRole: ROLE_NAMES.PRINCIPAL,
     recipientUserId: '',
@@ -51,15 +58,15 @@ export default function ComplaintsScreen() {
 
   const { data: recRes } = useGetComplaintRecipientsQuery();
   const { data: cmpRes, isLoading } = useGetComplaintsQuery({ status: statusFilter, search });
-  const [createComplaint, { isLoading: creating }] = useCreateComplaintMutation();
-  const [updateComplaint, { isLoading: savingEdit }] = useUpdateComplaintMutation();
-  const [deleteComplaint, { isLoading: deletingCmp }] = useDeleteComplaintMutation();
-  const [replyComplaint, { isLoading: replying }] = useReplyComplaintMutation();
-  const [updateStatus, { isLoading: updatingStatus }] = useUpdateComplaintStatusMutation();
+  const [createComplaint,  { isLoading: creating }]       = useCreateComplaintMutation();
+  const [updateComplaint,  { isLoading: savingEdit }]     = useUpdateComplaintMutation();
+  const [deleteComplaint,  { isLoading: deletingCmp }]    = useDeleteComplaintMutation();
+  const [replyComplaint,   { isLoading: replying }]       = useReplyComplaintMutation();
+  const [updateStatus,     { isLoading: updatingStatus }] = useUpdateComplaintStatusMutation();
 
-  const principals = recRes?.data?.principals || [];
+  const principals  = recRes?.data?.principals  || [];
   const officeStaff = recRes?.data?.officeStaff || [];
-  const complaints = cmpRes?.data || [];
+  const complaints  = cmpRes?.data || [];
 
   const activeComplaint = useMemo(
     () => complaints.find((c) => c.id === activeId) || null,
@@ -68,30 +75,43 @@ export default function ComplaintsScreen() {
 
   const recipientOptions = form.recipientRole === ROLE_NAMES.STAFF ? officeStaff : principals;
 
+  // ── Permission helpers ────────────────────────────────────────
   const canChangeStatus = (c) => {
     if (!c) return false;
     if (isAdmin || isPrincipal) return true;
-    if (isOfficeStaff && c.recipientRole === ROLE_NAMES.STAFF) {
+    if (isOfficeStaff && c.recipientRole === ROLE_NAMES.STAFF)
       return !c.recipientUserId || c.recipientUserId === user?.id;
-    }
     return false;
   };
 
   const canEdit = (c) => Boolean(c && (isAdmin || c.submittedBy === user?.id));
-  const canDelete = (c) => Boolean(c && (isAdmin || (c.submittedBy === user?.id && c.status === 'Open')));
+
+  // Admin/Principal/Staff can delete any; others only their own Open complaints
+  const canDelete = (c) => {
+    if (!c) return false;
+    if (isAdmin || isPrincipal || isOfficeStaff) return true;
+    return c.submittedBy === user?.id && c.status === 'Open';
+  };
+
+  // ── Handlers ──────────────────────────────────────────────────
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    try {
+      await createComplaint(form).unwrap();
+      dispatch(pushToast({ message: 'Complaint submitted successfully.' }));
+      setCreateOpen(false);
+      setForm({ recipientRole: ROLE_NAMES.PRINCIPAL, recipientUserId: '', category: 'General', priority: 'Normal', subject: '', description: '' });
+    } catch (err) {
+      dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Could not submit complaint.' }));
+    }
+  };
 
   const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editing) return;
     try {
-      await updateComplaint({
-        id: editing.id,
-        category: editing.category,
-        priority: editing.priority,
-        subject: editing.subject,
-        description: editing.description,
-      }).unwrap();
-      dispatch(pushToast({ message: `Updated complaint ${editing.ticketNo}.` }));
+      await updateComplaint({ id: editing.id, category: editing.category, priority: editing.priority, subject: editing.subject, description: editing.description }).unwrap();
+      dispatch(pushToast({ message: `Updated ${editing.ticketNo}.` }));
       setEditing(null);
     } catch (err) {
       dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Could not update complaint.' }));
@@ -102,30 +122,11 @@ export default function ComplaintsScreen() {
     if (!deleting) return;
     try {
       await deleteComplaint(deleting.id).unwrap();
-      dispatch(pushToast({ message: `Deleted complaint ${deleting.ticketNo}.` }));
+      dispatch(pushToast({ message: `Deleted ${deleting.ticketNo}.` }));
       if (activeId === deleting.id) setActiveId(null);
       setDeleting(null);
     } catch (err) {
-      dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Could not delete complaint.' }));
-    }
-  };
-
-  const handleCreate = async (e) => {
-    e.preventDefault();
-    try {
-      await createComplaint(form).unwrap();
-      dispatch(pushToast({ message: 'Complaint submitted successfully.' }));
-      setCreateOpen(false);
-      setForm({
-        recipientRole: ROLE_NAMES.PRINCIPAL,
-        recipientUserId: '',
-        category: 'General',
-        priority: 'Normal',
-        subject: '',
-        description: '',
-      });
-    } catch (err) {
-      dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Could not submit complaint.' }));
+      dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Could not delete.' }));
     }
   };
 
@@ -144,135 +145,171 @@ export default function ComplaintsScreen() {
   const handleStatusChange = async (id, nextStatus) => {
     try {
       await updateStatus({ id, status: nextStatus }).unwrap();
-      dispatch(pushToast({ message: `Status updated to ${nextStatus}.` }));
+      dispatch(pushToast({ message: `Status → ${nextStatus}.` }));
     } catch (err) {
       dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Could not update status.' }));
     }
   };
 
-  const openCount = complaints.filter((c) => c.status === 'Open').length;
-  const inProgressCount = complaints.filter((c) => c.status === 'In Progress').length;
-  const resolvedCount = complaints.filter((c) => c.status === 'Resolved' || c.status === 'Closed').length;
+  // ── Counts ────────────────────────────────────────────────────
+  const allComplaints = cmpRes?.data || [];
+  const counts = {
+    total:      allComplaints.length,
+    open:       allComplaints.filter((c) => c.status === 'Open').length,
+    inProgress: allComplaints.filter((c) => c.status === 'In Progress').length,
+    resolved:   allComplaints.filter((c) => c.status === 'Resolved').length,
+  };
+
+  const kpis = [
+    { label: 'Total',       value: counts.total,      color: 'text-slate-900',  bg: 'bg-slate-50',   icon: <BarChart3   className="w-4 h-4 text-slate-400" />,  filter: '' },
+    { label: 'Open',        value: counts.open,       color: 'text-rose-600',   bg: 'bg-rose-50',    icon: <AlertCircle className="w-4 h-4 text-rose-400" />,   filter: 'Open' },
+    { label: 'In Progress', value: counts.inProgress, color: 'text-amber-600',  bg: 'bg-amber-50',   icon: <Clock       className="w-4 h-4 text-amber-400" />,  filter: 'In Progress' },
+    { label: 'Resolved',    value: counts.resolved,   color: 'text-emerald-700',bg: 'bg-emerald-50', icon: <CheckCircle2 className="w-4 h-4 text-emerald-500" />,filter: 'Resolved' },
+  ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="Complaints & Issue Portal"
         subtitle={
           isAdmin
-            ? 'All complaints & discussions across Teachers, Office Staff, and Principal'
-            : 'Submit complaints or discuss issues directly with Principal or Office Staff'
+            ? 'All complaints across all roles — Teachers, Staff, and Principal'
+            : 'Submit and track complaints directly with Principal or Office Staff'
         }
         actions={(
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-sm"
+            className="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-sm transition-colors"
           >
-            <Plus className="w-4 h-4" /> New Complaint / Issue
+            <Plus className="w-4 h-4" /> New Complaint
           </button>
         )}
       />
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-slate-500">Total Visible</div>
-          <div className="text-xl font-bold text-slate-900 mt-1">{complaints.length}</div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-slate-500">Open</div>
-          <div className="text-xl font-bold text-rose-600 mt-1">{openCount}</div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-slate-500">In Progress</div>
-          <div className="text-xl font-bold text-amber-600 mt-1">{inProgressCount}</div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-slate-500">Resolved / Closed</div>
-          <div className="text-xl font-bold text-emerald-700 mt-1">{resolvedCount}</div>
-        </div>
+      {/* ── KPI Strip — 4 clickable filter buttons ── */}
+      <div className="grid grid-cols-4 gap-2.5">
+        {kpis.map((k) => (
+          <button
+            key={k.label}
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === k.filter ? '' : k.filter)}
+            className={`${k.bg} border rounded-xl p-3 text-left transition-all ${
+              statusFilter === k.filter
+                ? 'border-primary-400 ring-2 ring-primary-200 shadow-sm'
+                : 'border-slate-200 hover:border-slate-300 hover:shadow-sm'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-1">
+              {k.icon}
+              {statusFilter === k.filter && (
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
+              )}
+            </div>
+            <div className={`text-lg font-bold ${k.color}`}>{k.value}</div>
+            <div className="text-[11px] text-slate-500 truncate">{k.label}</div>
+          </button>
+        ))}
       </div>
 
-      {/* Filters */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center gap-3 text-xs">
-        <SearchInput
-          className="flex-1 min-w-[220px]"
-          placeholder="Search ticket #, subject, sender, recipient..."
-          value={search}
-          onChange={setSearch}
-        />
+      {/* ── Search + Status filter ── */}
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search ticket, subject, sender..."
+            className="w-full pl-9 pr-8 py-2 border border-slate-200 bg-white rounded-lg text-xs"
+          />
+          {search && (
+            <button type="button" onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 border border-slate-300 rounded-lg bg-white"
+          className="px-3 py-2 border border-slate-200 bg-white rounded-lg text-xs"
         >
           <option value="">All Statuses</option>
-          {STATUS_OPTIONS.map((st) => (
-            <option key={st} value={st}>{st}</option>
-          ))}
+          {STATUS_OPTIONS.map((st) => <option key={st} value={st}>{st}</option>)}
         </select>
       </div>
 
-      {/* Complaints List */}
+      {/* ── Complaints List ── */}
       {isLoading ? (
-        <TableSkeleton rows={5} cols={6} />
+        <TableSkeleton rows={4} cols={3} />
+      ) : complaints.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-xl py-14 text-center">
+          <MessageCircle className="w-9 h-9 text-slate-300 mx-auto mb-2" />
+          <div className="font-semibold text-slate-500 text-sm">No complaints found</div>
+          <p className="text-[11px] text-slate-400 mt-1">
+            {statusFilter ? `No "${statusFilter}" complaints.` : 'Click "New Complaint" to submit one.'}
+          </p>
+          {statusFilter && (
+            <button type="button" onClick={() => setStatusFilter('')} className="mt-3 text-xs text-primary-600 hover:underline font-semibold">
+              Clear filter
+            </button>
+          )}
+        </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto lg:overflow-x-visible text-[11.5px]">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[10.5px] font-semibold text-slate-500 uppercase whitespace-nowrap">
-                <th className="py-2.5 px-2.5">Ticket</th>
-                <th className="py-2.5 px-2.5">Subject &amp; Category</th>
-                <th className="py-2.5 px-2.5">Submitted By</th>
-                <th className="py-2.5 px-2.5">Addressed To</th>
-                <th className="py-2.5 px-2.5">Priority</th>
-                <th className="py-2.5 px-2.5">Status</th>
-                <th className="py-2.5 px-2.5 text-center">Replies</th>
-                <th className="py-2.5 px-2.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {complaints.map((c) => (
-                <tr key={c.id} className="hover:bg-slate-50/70">
-                  <td className="py-2.5 px-2.5 font-mono font-semibold text-primary-700 whitespace-nowrap text-[11px]">{c.ticketNo}</td>
-                  <td className="py-2.5 px-2.5">
-                    <div className="font-semibold text-slate-900 leading-tight">{c.subject}</div>
-                    <div className="text-[10.5px] text-slate-500">{c.category} · {c.createdAt}</div>
-                  </td>
-                  <td className="py-2.5 px-2.5">
-                    <div className="font-medium text-slate-800">{c.submittedByName}</div>
-                    <div className="text-[10.5px] text-slate-400">{c.submittedByRole}</div>
-                  </td>
-                  <td className="py-2.5 px-2.5">
-                    <div className="font-medium text-slate-800">{c.recipientName}</div>
-                    <div className="text-[10.5px] text-slate-400">{c.recipientRole}</div>
-                  </td>
-                  <td className="py-2.5 px-2.5 whitespace-nowrap">
-                    <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${c.priority === 'Urgent' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'}`}>
-                      {c.priority}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-2.5 whitespace-nowrap"><Badge label={c.status} /></td>
-                  <td className="py-2.5 px-2.5 whitespace-nowrap font-semibold text-slate-600 text-center">
-                    {(c.replies || []).length}
-                  </td>
-                  <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center justify-end gap-1">
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+          {complaints.map((c) => {
+            const ss = statusStyle(c.status);
+            return (
+              <div
+                key={c.id}
+                className="p-3.5 hover:bg-slate-50/70 transition-colors cursor-pointer"
+                onClick={() => { setActiveId(c.id); setReplyText(''); }}
+              >
+                <div className="flex items-start gap-3">
+                  {/* Status dot */}
+                  <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${ss.dot}`} />
+
+                  <div className="flex-1 min-w-0">
+                    {/* Row 1: ticket + badges */}
+                    <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                      <span className="font-mono text-[11px] font-bold text-primary-700">{c.ticketNo}</span>
+                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${ss.pill}`}>{c.status}</span>
+                      {c.priority === 'Urgent' && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700 border border-rose-200">🔴 Urgent</span>
+                      )}
+                    </div>
+                    {/* Subject */}
+                    <div className="font-semibold text-slate-900 text-[13px] truncate">{c.subject}</div>
+                    {/* Meta */}
+                    <div className="flex flex-wrap gap-x-3 gap-y-0 text-[11px] text-slate-400 mt-0.5">
+                      <span>{c.category}</span>
+                      <span>From <strong className="text-slate-600">{c.submittedByName}</strong></span>
+                      <span>To <strong className="text-slate-600">{c.recipientName}</strong></span>
+                      <span>{c.createdAt}</span>
+                    </div>
+                  </div>
+
+                  {/* Right side */}
+                  <div className="flex flex-col items-end gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                    {(c.replies || []).length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                        <MessageCircle className="w-3 h-3" /> {c.replies.length}
+                      </span>
+                    )}
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => { setActiveId(c.id); setReplyText(''); }}
-                        title="Open Discussion"
-                        className="px-2 py-1 rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 font-semibold inline-flex items-center gap-1 text-[10.5px]"
+                        className="px-2 py-1 rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 font-semibold text-[10px] inline-flex items-center gap-1 border border-primary-100"
                       >
-                        <MessageCircle className="w-3.5 h-3.5" /> Open
+                        <MessageCircle className="w-3 h-3" /> View
                       </button>
                       {canEdit(c) && (
                         <button
                           type="button"
                           onClick={() => setEditing({ ...c })}
-                          title="Edit Complaint"
-                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-primary-700"
+                          className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-primary-700"
+                          title="Edit"
                         >
                           <Edit className="w-3.5 h-3.5" />
                         </button>
@@ -281,34 +318,27 @@ export default function ComplaintsScreen() {
                         <button
                           type="button"
                           onClick={() => setDeleting(c)}
-                          title="Delete Complaint"
-                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600"
+                          className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          title="Delete"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
-                  </td>
-                </tr>
-              ))}
-              {complaints.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-400">
-                    No complaints or issues found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {/* New Complaint Modal */}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Submit Complaint / Issue" maxWidth="max-w-lg">
+      {/* ── New Complaint Modal ── */}
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Submit New Complaint" maxWidth="max-w-lg">
         <form onSubmit={handleCreate} className="space-y-3.5 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Whom to Complain *</label>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Send To *</label>
               <select
                 value={form.recipientRole}
                 onChange={(e) => setForm({ ...form, recipientRole: e.target.value, recipientUserId: '' })}
@@ -318,23 +348,18 @@ export default function ComplaintsScreen() {
                 <option value={ROLE_NAMES.STAFF}>Office Staff</option>
               </select>
             </div>
-
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                Select {form.recipientRole === ROLE_NAMES.STAFF ? 'Office Staff Member' : 'Principal'}
+                {form.recipientRole === ROLE_NAMES.STAFF ? 'Select Staff Member' : 'Select Principal'}
               </label>
               <select
                 value={form.recipientUserId}
                 onChange={(e) => setForm({ ...form, recipientUserId: e.target.value })}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
               >
-                <option value="">
-                  All {form.recipientRole === ROLE_NAMES.STAFF ? 'Office Staff' : 'Principals'}
-                </option>
+                <option value="">All {form.recipientRole === ROLE_NAMES.STAFF ? 'Office Staff' : 'Principals'}</option>
                 {recipientOptions.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name} ({u.designation})
-                  </option>
+                  <option key={u.id} value={u.id}>{u.name} ({u.designation})</option>
                 ))}
               </select>
             </div>
@@ -343,35 +368,24 @@ export default function ComplaintsScreen() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Category</label>
-              <select
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-              >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
+              <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                {CATEGORIES.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Priority</label>
-              <select
-                value={form.priority}
-                onChange={(e) => setForm({ ...form, priority: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-              >
+              <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
                 <option value="Normal">Normal</option>
-                <option value="Urgent">Urgent</option>
+                <option value="Urgent">🔴 Urgent</option>
               </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Subject / Issue Title *</label>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Subject *</label>
             <input
-              type="text"
-              required
-              placeholder="e.g., Classroom projector not working / Salary discrepancy"
+              type="text" required
+              placeholder="e.g., Projector not working / Salary discrepancy"
               value={form.subject}
               onChange={(e) => setForm({ ...form, subject: e.target.value })}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg"
@@ -381,24 +395,21 @@ export default function ComplaintsScreen() {
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Description *</label>
             <textarea
-              required
-              rows={4}
+              required rows={4}
               placeholder="Describe the issue in detail..."
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg resize-none"
             />
           </div>
 
-          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-500 flex items-center gap-2">
-            <MessageSquareWarning className="w-4 h-4 text-primary-600 shrink-0" />
-            <span>Note: Selected recipient and School Admin will both be able to view and track this complaint.</span>
+          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-500 flex items-start gap-2">
+            <MessageSquareWarning className="w-4 h-4 text-primary-600 shrink-0 mt-0.5" />
+            <span>Recipient and School Admin can view and track this complaint.</span>
           </div>
 
           <div className="flex justify-end gap-2 pt-1">
-            <button type="button" onClick={() => setCreateOpen(false)} className="px-4 py-2 bg-slate-100 rounded-lg">
-              Cancel
-            </button>
+            <button type="button" onClick={() => setCreateOpen(false)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg font-semibold">Cancel</button>
             <button type="submit" disabled={creating} className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-semibold">
               {creating ? 'Submitting...' : 'Submit Complaint'}
             </button>
@@ -406,153 +417,146 @@ export default function ComplaintsScreen() {
         </form>
       </Modal>
 
-      {/* Discussion & Resolution Modal */}
+      {/* ── Discussion Modal ── */}
       <Modal
         open={Boolean(activeComplaint)}
         onClose={() => setActiveId(null)}
-        title={activeComplaint ? `${activeComplaint.ticketNo} — ${activeComplaint.subject}` : 'Complaint Discussion'}
+        title={activeComplaint ? `${activeComplaint.ticketNo} — ${activeComplaint.subject}` : ''}
         maxWidth="max-w-xl"
       >
         {activeComplaint && (
           <div className="space-y-4 text-xs">
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+            {/* Meta */}
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Badge label={activeComplaint.status} />
-                  <span className="px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 font-semibold text-[11px]">
-                    {activeComplaint.category}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${activeComplaint.priority === 'Urgent' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'}`}>
-                    {activeComplaint.priority}
-                  </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusStyle(activeComplaint.status).pill}`}>{activeComplaint.status}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 font-semibold text-[11px]">{activeComplaint.category}</span>
+                  {activeComplaint.priority === 'Urgent' && <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 border border-rose-200">🔴 Urgent</span>}
                 </div>
                 {canChangeStatus(activeComplaint) && (
                   <select
                     disabled={updatingStatus}
                     value={activeComplaint.status}
                     onChange={(e) => handleStatusChange(activeComplaint.id, e.target.value)}
-                    className="px-2.5 py-1 border border-slate-300 rounded-lg bg-white font-semibold"
+                    className="px-2.5 py-1 border border-slate-300 rounded-lg bg-white text-xs font-semibold"
                   >
-                    {STATUS_OPTIONS.map((st) => (
-                      <option key={st} value={st}>{st}</option>
-                    ))}
+                    {STATUS_OPTIONS.map((st) => <option key={st} value={st}>{st}</option>)}
                   </select>
                 )}
               </div>
               <p className="text-slate-700 leading-relaxed">{activeComplaint.description}</p>
-              <div className="text-[11px] text-slate-500 flex flex-wrap justify-between gap-2 pt-1 border-t border-slate-200/70">
-                <span>From: <strong>{activeComplaint.submittedByName}</strong> ({activeComplaint.submittedByRole})</span>
-                <span>To: <strong>{activeComplaint.recipientName}</strong> · {activeComplaint.createdAt}</span>
+              <div className="text-[11px] text-slate-400 flex flex-wrap justify-between gap-2 pt-1 border-t border-slate-200/70">
+                <span>From: <strong className="text-slate-700">{activeComplaint.submittedByName}</strong> ({activeComplaint.submittedByRole})</span>
+                <span>To: <strong className="text-slate-700">{activeComplaint.recipientName}</strong> · {activeComplaint.createdAt}</span>
               </div>
             </div>
 
-            <div className="space-y-2 max-h-60 overflow-y-auto thin-scroll">
-              <div className="text-[11px] font-bold uppercase text-slate-500">Discussion Thread ({(activeComplaint.replies || []).length})</div>
-              {(activeComplaint.replies || []).length === 0 ? (
-                <div className="text-center py-4 text-slate-400 bg-slate-50 rounded-lg">No replies yet. Start the discussion below.</div>
-              ) : (
-                activeComplaint.replies.map((r) => (
-                  <div key={r.id} className="p-3 rounded-lg border border-slate-200 bg-white">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
-                      <span className="font-semibold text-slate-800">{r.userName} ({r.userRole})</span>
-                      <span>{r.timestamp}</span>
+            {/* Thread */}
+            <div>
+              <div className="text-[11px] font-bold uppercase text-slate-500 mb-2">Discussion ({(activeComplaint.replies || []).length})</div>
+              <div className="space-y-2 max-h-56 overflow-y-auto thin-scroll pr-1">
+                {(activeComplaint.replies || []).length === 0 ? (
+                  <div className="text-center py-5 text-slate-400 bg-slate-50 rounded-xl border border-slate-100">No replies yet. Start the discussion below.</div>
+                ) : (
+                  activeComplaint.replies.map((r) => (
+                    <div key={r.id} className={`p-3 rounded-xl border ${r.userId === user?.id ? 'bg-primary-50 border-primary-100 ml-6' : 'bg-white border-slate-200 mr-6'}`}>
+                      <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                        <span className="font-semibold text-slate-800">{r.userName} <span className="font-normal">({r.userRole})</span></span>
+                        <span>{r.timestamp}</span>
+                      </div>
+                      <p className="text-slate-700 leading-relaxed">{r.text}</p>
                     </div>
-                    <p className="text-slate-700">{r.text}</p>
-                  </div>
-                ))
-              )}
+                  ))
+                )}
+              </div>
             </div>
 
-            <form onSubmit={handleReply} className="flex gap-2 pt-2 border-t">
+            {/* Reply + action buttons */}
+            <form onSubmit={handleReply} className="flex gap-2 pt-2 border-t border-slate-100">
               <input
-                type="text"
-                required
+                type="text" required
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Write a reply or update..."
-                className="flex-1 px-3 py-2 border border-slate-300 rounded-lg"
+                placeholder="Write a reply..."
+                className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs"
               />
-              <button
-                type="submit"
-                disabled={replying}
-                className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg inline-flex items-center gap-1.5"
-              >
-                <Send className="w-3.5 h-3.5" /> {replying ? 'Sending...' : 'Reply'}
+              <button type="submit" disabled={replying} className="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg inline-flex items-center gap-1.5 text-xs">
+                <Send className="w-3.5 h-3.5" /> {replying ? '...' : 'Reply'}
               </button>
             </form>
+
+            {/* Edit / Delete inside discussion */}
+            {(canEdit(activeComplaint) || canDelete(activeComplaint)) && (
+              <div className="flex gap-2 pt-1">
+                {canEdit(activeComplaint) && (
+                  <button type="button" onClick={() => { setActiveId(null); setEditing({ ...activeComplaint }); }}
+                    className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+                    <Edit className="w-3.5 h-3.5" /> Edit Complaint
+                  </button>
+                )}
+                {canDelete(activeComplaint) && (
+                  <button type="button" onClick={() => { setActiveId(null); setDeleting(activeComplaint); }}
+                    className="flex-1 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
       </Modal>
-      {/* Edit Complaint Modal */}
-      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing ? `Edit ${editing.ticketNo}` : 'Edit Complaint'} maxWidth="max-w-lg">
+
+      {/* ── Edit Modal ── */}
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title={editing ? `Edit ${editing.ticketNo}` : ''} maxWidth="max-w-lg">
         {editing && (
           <form onSubmit={handleSaveEdit} className="space-y-3.5 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">Category</label>
-                <select
-                  value={editing.category}
-                  onChange={(e) => setEditing({ ...editing, category: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                >
-                  {CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
+                <select value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+                  {CATEGORIES.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">Priority</label>
-                <select
-                  value={editing.priority}
-                  onChange={(e) => setEditing({ ...editing, priority: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
-                >
+                <select value={editing.priority} onChange={(e) => setEditing({ ...editing, priority: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
                   <option value="Normal">Normal</option>
-                  <option value="Urgent">Urgent</option>
+                  <option value="Urgent">🔴 Urgent</option>
                 </select>
               </div>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Subject / Issue Title *</label>
-              <input
-                type="text"
-                required
-                value={editing.subject}
-                onChange={(e) => setEditing({ ...editing, subject: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-              />
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Subject *</label>
+              <input type="text" required value={editing.subject} onChange={(e) => setEditing({ ...editing, subject: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-lg" />
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Description *</label>
-              <textarea
-                required
-                rows={4}
-                value={editing.description}
-                onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-              />
+              <textarea required rows={4} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} className="w-full px-3 py-2 border border-slate-300 rounded-lg resize-none" />
             </div>
             <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 bg-slate-100 rounded-lg">Cancel</button>
-              <button type="submit" disabled={savingEdit} className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-semibold">
-                {savingEdit ? 'Saving...' : 'Save Changes'}
-              </button>
+              <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg font-semibold">Cancel</button>
+              <button type="submit" disabled={savingEdit} className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-semibold">{savingEdit ? 'Saving...' : 'Save Changes'}</button>
             </div>
           </form>
         )}
       </Modal>
 
-      {/* Delete Complaint Modal */}
-      <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title="Delete Complaint" maxWidth="max-w-md">
+      {/* ── Delete Modal ── */}
+      <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title="Delete Complaint" maxWidth="max-w-sm">
         {deleting && (
           <div className="space-y-4 text-xs">
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-900">
-              Are you sure you want to delete <strong>{deleting.ticketNo}</strong> — &ldquo;{deleting.subject}&rdquo;? This action will be recorded in Audit History.
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-900 leading-relaxed">
+              Delete <strong>{deleting.ticketNo}</strong> — &ldquo;{deleting.subject}&rdquo;?
+              {(isAdmin || isPrincipal || isOfficeStaff) && deleting.submittedBy !== user?.id && (
+                <div className="mt-1.5 text-[11px] text-rose-700">You are deleting another user&apos;s complaint as {user?.role}.</div>
+              )}
+              <div className="mt-1 text-[11px] text-rose-600">This is permanently recorded in Audit History.</div>
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setDeleting(null)} className="px-4 py-2 bg-slate-100 rounded-lg">Cancel</button>
+              <button type="button" onClick={() => setDeleting(null)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg font-semibold">Cancel</button>
               <button type="button" disabled={deletingCmp} onClick={handleConfirmDelete} className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold">
-                {deletingCmp ? 'Deleting...' : 'Delete Complaint'}
+                {deletingCmp ? 'Deleting...' : 'Yes, Delete'}
               </button>
             </div>
           </div>
