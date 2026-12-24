@@ -36,6 +36,7 @@ export default function DocumentsScreen() {
   const [studentLimit, setStudentLimit] = useState(25);
   const [studentPage, setStudentPage] = useState(1);
   const [showCustomize, setShowCustomize] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const { data: clsRes } = useGetClassesQuery();
   const { data: stdRes, isLoading } = useGetStudentsQuery({ limit: 1000 });
@@ -251,9 +252,7 @@ export default function DocumentsScreen() {
                       type="button"
                       onClick={() => {
                         setStaffId(s.id);
-                        setTimeout(() => {
-                          document.getElementById('doc-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 100);
+                        setPreviewOpen(true);
                       }}
                       className={`w-full text-left p-3 flex items-center gap-3 transition-colors ${active ? 'bg-primary-50' : 'hover:bg-slate-50'}`}
                     >
@@ -348,9 +347,7 @@ export default function DocumentsScreen() {
                       type="button"
                       onClick={() => {
                         setStudentId(s.id);
-                        setTimeout(() => {
-                          document.getElementById('doc-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 100);
+                        setPreviewOpen(true);
                       }}
                       className={`w-full text-left p-3 flex items-center gap-3 transition-colors ${active ? 'bg-primary-50' : 'hover:bg-slate-50'}`}
                     >
@@ -511,216 +508,208 @@ export default function DocumentsScreen() {
             </>
           )}
 
-          {/* ── PREVIEW ZONE ── */}
-          <div id="doc-preview" className="scroll-mt-16" />
-
-          {/* Staff ID Card Preview */}
-          {isStaffDoc && selectedStaff && school && (
-            <div className="flex justify-center text-xs">
-              <div className="print-sheet id-card-print bg-white border-2 border-primary-700 rounded-2xl w-full max-w-[360px] overflow-hidden shadow-md">
-                <div className="bg-gradient-to-r from-primary-700 to-emerald-800 text-white p-4 text-center">
-                  {school.logoUrl && (
-                    <img src={school.logoUrl} alt={school.schoolName} className="w-10 h-10 rounded-xl object-cover bg-white mx-auto mb-1.5 border border-white/40 shadow-sm" />
-                  )}
-                  <h3 className="font-bold text-sm uppercase tracking-wide">{school.schoolName}</h3>
-                  <p className="text-[10px] text-emerald-100 mt-0.5">{school.address}</p>
-                  <p className="text-[10px] text-emerald-200 font-semibold mt-0.5">STAFF IDENTITY CARD</p>
-                </div>
-                <div className="p-5 text-center space-y-2.5">
-                  {selectedStaff.photoUrl ? (
-                    <img src={selectedStaff.photoUrl} alt={selectedStaff.name} className="w-20 h-20 rounded-2xl object-cover border-2 border-primary-600 mx-auto shadow-sm" />
-                  ) : (
-                    <div className="w-20 h-20 rounded-2xl bg-primary-100 border-2 border-primary-600 text-primary-700 font-bold text-2xl flex items-center justify-center mx-auto">
-                      {(selectedStaff.name || 'S').split(' ').filter(Boolean).map((n) => n[0]).slice(0, 2).join('')}
-                    </div>
-                  )}
-                  <div>
-                    <div className="font-bold text-base text-slate-900">{selectedStaff.name}</div>
-                    <div className="text-primary-700 font-semibold">{selectedStaff.designation}</div>
-                  </div>
-                  <div className="bg-slate-50 p-3.5 rounded-xl text-left space-y-1.5 border border-slate-200">
-                    <div className="flex justify-between"><span className="text-slate-500">Employee Code:</span><strong className="font-mono">{selectedStaff.employeeCode}</strong></div>
-                    {selectedStaff.department && <div className="flex justify-between"><span className="text-slate-500">Department:</span><strong>{selectedStaff.department}</strong></div>}
-                    <div className="flex justify-between"><span className="text-slate-500">Phone:</span><strong className="font-mono">{selectedStaff.phone}</strong></div>
-                    {selectedStaff.email && <div className="flex justify-between"><span className="text-slate-500">Email:</span><strong className="truncate max-w-[160px]">{selectedStaff.email}</strong></div>}
-                  </div>
-                  <div className="pt-2 flex justify-between items-center text-[10px] text-slate-400">
-                    <span>{school.phone}</span>
-                    <span className="font-semibold text-slate-600">Principal Signature</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Printable Preview Area */}
-          {student && school && (
-            <div className="flex justify-center text-xs">
-              {docType === 'idcard' && (
-                <div className="print-sheet id-card-print bg-white border-2 border-primary-700 rounded-2xl w-full max-w-[360px] overflow-hidden shadow-md">
-                  <div className="bg-gradient-to-r from-primary-700 to-emerald-800 text-white p-4 text-center">
-                    {school.logoUrl && (
-                      <img src={school.logoUrl} alt={school.schoolName} className="w-10 h-10 rounded-xl object-cover bg-white mx-auto mb-1.5 border border-white/40 shadow-sm" />
-                    )}
-                    <h3 className="font-bold text-sm uppercase tracking-wide">{school.schoolName}</h3>
-                    <p className="text-[10px] text-emerald-100 mt-0.5">{school.address}</p>
-                    <p className="text-[10px] text-emerald-200 font-semibold mt-0.5">STUDENT IDENTITY CARD</p>
-                  </div>
-                  <div className="p-5 text-center space-y-2.5">
-                    {student.photoUrl ? (
-                      <img src={student.photoUrl} alt={student.name} className="w-20 h-20 rounded-2xl object-cover border-2 border-primary-600 mx-auto shadow-sm" />
-                    ) : (
-                      <div className="w-20 h-20 rounded-2xl bg-primary-100 border-2 border-primary-600 text-primary-700 font-bold text-2xl flex items-center justify-center mx-auto">
-                        {(student.name || 'S').split(' ').filter(Boolean).map((n) => n[0]).slice(0, 2).join('')}
+          {/* ── DOCUMENT PREVIEW MODAL ── */}
+          <Modal
+            open={previewOpen && !!(student || selectedStaff) && !!school}
+            onClose={() => { setPreviewOpen(false); setShowCustomize(false); }}
+            title={DOC_TYPES.find((d) => d.id === docType)?.label || 'Document Preview'}
+            maxWidth="max-w-xl"
+            printable
+          >
+            {/* Customize panel inside modal */}
+            {(student || selectedStaff) && school && (
+              <>
+                <div className="bg-white border border-slate-200 rounded-xl mb-4 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomize((v) => !v)}
+                    className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-1.5"><Edit className="w-3.5 h-3.5 text-primary-600" /> Customize Document</span>
+                    <span className={`text-slate-400 transition-transform duration-200 ${showCustomize ? 'rotate-180' : ''}`}>▼</span>
+                  </button>
+                  {showCustomize && (
+                    <div className="border-t border-slate-100 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-1">Issue Date</label>
+                        <input type="date" value={certFields.issueDate} onChange={(e) => setCertFields({ ...certFields, issueDate: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" />
                       </div>
-                    )}
-                    <div>
-                      <div className="font-bold text-base text-slate-900">{student.name}</div>
-                      <div className="text-primary-700 font-semibold">{student.className} — Section {student.section}</div>
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-1">Certificate / Ref No</label>
+                        <input type="text" value={certFields.certNo} onChange={(e) => setCertFields({ ...certFields, certNo: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono" />
+                      </div>
+                      {(docType === 'leaving' || docType === 'bonafide') && (
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-1">Conduct & Character</label>
+                          <input type="text" value={certFields.conduct} onChange={(e) => setCertFields({ ...certFields, conduct: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" />
+                        </div>
+                      )}
+                      {docType === 'leaving' && (<>
+                        <div><label className="block text-[11px] text-slate-500 mb-1">Reason for Leaving</label><input type="text" value={certFields.reason} onChange={(e) => setCertFields({ ...certFields, reason: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" /></div>
+                        <div><label className="block text-[11px] text-slate-500 mb-1">Dues Clearance Note</label><input type="text" value={certFields.duesNote} onChange={(e) => setCertFields({ ...certFields, duesNote: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" /></div>
+                        <div><label className="block text-[11px] text-slate-500 mb-1">Principal Remarks</label><input type="text" value={certFields.remarks} onChange={(e) => setCertFields({ ...certFields, remarks: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" /></div>
+                      </>)}
+                      {docType === 'bonafide' && (
+                        <div className="sm:col-span-2"><label className="block text-[11px] text-slate-500 mb-1">Purpose of Certificate</label><input type="text" value={certFields.bonafidePurpose} onChange={(e) => setCertFields({ ...certFields, bonafidePurpose: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg" /></div>
+                      )}
+                      {docType === 'fee' && studentInvoices.length > 0 && (
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] text-slate-500 mb-1">Select Fee Challan / Invoice</label>
+                          <select value={selectedInvoiceId} onChange={(e) => setSelectedInvoiceId(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white">
+                            {studentInvoices.map((inv) => <option key={inv.id} value={inv.id}>{inv.invoiceNo} — {inv.month} ({formatPKR(inv.totalAmount)}) [{inv.status}]</option>)}
+                          </select>
+                        </div>
+                      )}
+                      {canEditStudent && student && (
+                        <div className="sm:col-span-2 pt-1 border-t border-slate-100">
+                          <button type="button" onClick={() => { setPreviewOpen(false); setEditingStudent({ ...student }); }} className="inline-flex items-center gap-1.5 text-primary-700 text-[11px] font-semibold hover:underline">
+                            <Edit className="w-3 h-3" /> Edit student profile (name, photo, address, class…)
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <div className="bg-slate-50 p-3.5 rounded-xl text-left space-y-1.5 border border-slate-200">
-                      <div className="flex justify-between"><span className="text-slate-500">Roll / Adm No:</span><strong className="font-mono">{student.admissionNo}</strong></div>
-                      <div className="flex justify-between"><span className="text-slate-500">Father Name:</span><strong>{student.fatherName}</strong></div>
-                      <div className="flex justify-between"><span className="text-slate-500">Phone:</span><strong className="font-mono">{student.phone}</strong></div>
-                      <div className="pt-1 border-t text-[11px] text-slate-600"><strong>Address:</strong> {student.address}, {student.city}</div>
-                    </div>
-                    <div className="pt-2 flex justify-between items-center text-[10px] text-slate-400">
-                      <span>{school.phone}</span>
-                      <span className="font-semibold text-slate-600">Principal Signature</span>
-                    </div>
-                  </div>
+                  )}
                 </div>
-              )}
 
-              {docType === 'admission' && (
-                <div className="print-sheet bg-white border-2 border-slate-300 rounded-xl p-6 sm:p-8 max-w-2xl w-full space-y-5 shadow-sm">
-                  <div className="text-center border-b-2 border-slate-200 pb-4">
-                    {school.logoUrl && (
-                      <img src={school.logoUrl} alt={school.schoolName} className="w-12 h-12 rounded-xl object-cover mx-auto mb-2 border border-slate-200" />
-                    )}
-                    <h2 className="text-xl font-bold text-slate-900 uppercase">{school.schoolName}</h2>
-                    <p className="text-slate-500 text-[11px]">{school.address} · {school.phone} · Reg: {school.registrationNo}</p>
-                    <p className="text-primary-700 font-bold text-sm mt-2 uppercase">Official Student Admission Form</p>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border">
-                    <div><span className="text-slate-500">Admission No:</span> <strong className="font-mono">{student.admissionNo}</strong></div>
-                    <div><span className="text-slate-500">Admission Date:</span> <strong>{formatPKDate(student.admissionDate)}</strong></div>
-                    <div><span className="text-slate-500">Student Name:</span> <strong>{student.name}</strong></div>
-                    <div><span className="text-slate-500">Class & Section:</span> <strong>{student.className} — Sec {student.section}</strong></div>
-                    <div><span className="text-slate-500">Gender:</span> <strong>{student.gender}</strong></div>
-                    <div><span className="text-slate-500">Date of Birth:</span> <strong>{formatPKDate(student.dateOfBirth)}</strong></div>
-                    <div><span className="text-slate-500">Father Name:</span> <strong>{student.fatherName}</strong></div>
-                    <div><span className="text-slate-500">Father CNIC:</span> <strong className="font-mono">{student.fatherCnic || '-'}</strong></div>
-                    <div><span className="text-slate-500">Contact Phone:</span> <strong className="font-mono">{student.phone}</strong></div>
-                    <div><span className="text-slate-500">City:</span> <strong>{student.city}</strong></div>
-                    <div className="sm:col-span-2"><span className="text-slate-500">Residential Address:</span> <strong>{student.address}</strong></div>
-                    <div className="sm:col-span-2"><span className="text-slate-500">Previous School:</span> <strong>{student.previousSchool}</strong></div>
-                  </div>
-                  <div className="pt-8 flex justify-between font-semibold text-slate-600 border-t">
-                    <span>Parent / Guardian Signature</span>
-                    <span>Principal Signature</span>
-                  </div>
-                </div>
-              )}
-
-              {docType === 'fee' && (
-                selectedInvoice ? (
-                  <div className="print-sheet bg-white border-2 border-slate-800 rounded-xl p-6 max-w-xl w-full space-y-4 shadow-sm">
-                    <div className="text-center border-b pb-3">
-                      <h2 className="text-lg font-bold uppercase">{school.schoolName}</h2>
-                      <p className="text-[11px] text-slate-500">{school.address} · {school.phone}</p>
-                      <div className="mt-1.5 inline-block px-3 py-0.5 bg-slate-900 text-white rounded text-[11px] font-semibold">
-                        STUDENT FEE CHALLAN / RECEIPT ({selectedInvoice.month})
+                {/* Staff ID Card */}
+                {isStaffDoc && selectedStaff && (
+                  <div className="flex justify-center text-xs mb-5">
+                    <div className="print-sheet id-card-print bg-white border-2 border-primary-700 rounded-2xl w-full max-w-[360px] overflow-hidden shadow-md">
+                      <div className="bg-gradient-to-r from-primary-700 to-emerald-800 text-white p-4 text-center">
+                        {school.logoUrl && <img src={school.logoUrl} alt={school.schoolName} className="w-10 h-10 rounded-xl object-cover bg-white mx-auto mb-1.5 border border-white/40 shadow-sm" />}
+                        <h3 className="font-bold text-sm uppercase tracking-wide">{school.schoolName}</h3>
+                        <p className="text-[10px] text-emerald-100 mt-0.5">{school.address}</p>
+                        <p className="text-[10px] text-emerald-200 font-semibold mt-0.5">STAFF IDENTITY CARD</p>
+                      </div>
+                      <div className="p-5 text-center space-y-2.5">
+                        {selectedStaff.photoUrl ? <img src={selectedStaff.photoUrl} alt={selectedStaff.name} className="w-20 h-20 rounded-2xl object-cover border-2 border-primary-600 mx-auto shadow-sm" /> : (
+                          <div className="w-20 h-20 rounded-2xl bg-primary-100 border-2 border-primary-600 text-primary-700 font-bold text-2xl flex items-center justify-center mx-auto">{(selectedStaff.name || 'S').split(' ').filter(Boolean).map((n) => n[0]).slice(0, 2).join('')}</div>
+                        )}
+                        <div><div className="font-bold text-base text-slate-900">{selectedStaff.name}</div><div className="text-primary-700 font-semibold">{selectedStaff.designation}</div></div>
+                        <div className="bg-slate-50 p-3.5 rounded-xl text-left space-y-1.5 border border-slate-200">
+                          <div className="flex justify-between"><span className="text-slate-500">Employee Code:</span><strong className="font-mono">{selectedStaff.employeeCode}</strong></div>
+                          {selectedStaff.department && <div className="flex justify-between"><span className="text-slate-500">Department:</span><strong>{selectedStaff.department}</strong></div>}
+                          <div className="flex justify-between"><span className="text-slate-500">Phone:</span><strong className="font-mono">{selectedStaff.phone}</strong></div>
+                          {selectedStaff.email && <div className="flex justify-between"><span className="text-slate-500">Email:</span><strong className="truncate max-w-[160px]">{selectedStaff.email}</strong></div>}
+                        </div>
+                        <div className="pt-2 flex justify-between items-center text-[10px] text-slate-400"><span>{school.phone}</span><span className="font-semibold text-slate-600">Principal Signature</span></div>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg border">
-                      <div><strong>Challan No:</strong> <span className="font-mono">{selectedInvoice.invoiceNo}</span></div>
-                      <div><strong>Due Date:</strong> {formatPKDate(selectedInvoice.dueDate)}</div>
-                      <div><strong>Student:</strong> {student.name}</div>
-                      <div><strong>Roll / Adm No:</strong> <span className="font-mono">{student.admissionNo}</span></div>
-                      <div><strong>Class / Sec:</strong> {student.className} - Sec {student.section}</div>
-                      <div><strong>Phone:</strong> <span className="font-mono">{student.phone}</span></div>
-                      <div className="col-span-2"><strong>Address:</strong> {student.address}</div>
-                    </div>
-                    <div className="space-y-1.5 border-t pt-3">
-                      {(selectedInvoice.items || []).map((it, idx) => (
-                        <div key={idx} className="flex justify-between"><span>{it.title}</span><span>{formatPKR(it.amount)}</span></div>
-                      ))}
-                      {selectedInvoice.discount > 0 && <div className="flex justify-between text-emerald-700"><span>Discount</span><span>-{formatPKR(selectedInvoice.discount)}</span></div>}
-                      {selectedInvoice.arrears > 0 && <div className="flex justify-between text-amber-700"><span>Arrears</span><span>+{formatPKR(selectedInvoice.arrears)}</span></div>}
-                      <div className="flex justify-between font-bold text-sm border-t pt-2"><span>Total Payable</span><span>{formatPKR(selectedInvoice.totalAmount)}</span></div>
-                      <div className="flex justify-between text-emerald-700 font-semibold"><span>Paid Amount</span><span>{formatPKR(selectedInvoice.paidAmount)}</span></div>
-                      <div className="flex justify-between text-rose-700 font-bold"><span>Remaining Balance</span><span>{formatPKR(selectedInvoice.balance)}</span></div>
-                    </div>
-                    <p className="text-[10px] text-slate-400 text-center border-t pt-2">{school.feeSettings?.voucherFooterNote}</p>
                   </div>
-                ) : (
-                  <div className="bg-white border rounded-xl p-8 text-center text-slate-400 max-w-md w-full">
-                    No fee invoices found for {student.name}. Create a challan in Fee Management first.
-                  </div>
-                )
-              )}
+                )}
 
-              {docType === 'leaving' && (
-                <div className="print-sheet bg-white border-2 border-slate-800 rounded-xl p-6 sm:p-8 max-w-2xl w-full space-y-5 shadow-sm">
-                  <div className="text-center border-b-2 border-slate-800 pb-4">
-                    <h2 className="text-xl font-bold uppercase">{school.schoolName}</h2>
-                    <p className="text-slate-500 text-[11px]">{school.address} · Reg: {school.registrationNo}</p>
-                    <h3 className="font-bold text-base text-primary-800 mt-2 underline">SCHOOL LEAVING CERTIFICATE</h3>
+                {/* Student doc previews */}
+                {student && (
+                  <div className="flex justify-center text-xs mb-5">
+                    {docType === 'idcard' && (
+                      <div className="print-sheet id-card-print bg-white border-2 border-primary-700 rounded-2xl w-full max-w-[360px] overflow-hidden shadow-md">
+                        <div className="bg-gradient-to-r from-primary-700 to-emerald-800 text-white p-4 text-center">
+                          {school.logoUrl && <img src={school.logoUrl} alt={school.schoolName} className="w-10 h-10 rounded-xl object-cover bg-white mx-auto mb-1.5 border border-white/40 shadow-sm" />}
+                          <h3 className="font-bold text-sm uppercase tracking-wide">{school.schoolName}</h3>
+                          <p className="text-[10px] text-emerald-100 mt-0.5">{school.address}</p>
+                          <p className="text-[10px] text-emerald-200 font-semibold mt-0.5">STUDENT IDENTITY CARD</p>
+                        </div>
+                        <div className="p-5 text-center space-y-2.5">
+                          {student.photoUrl ? <img src={student.photoUrl} alt={student.name} className="w-20 h-20 rounded-2xl object-cover border-2 border-primary-600 mx-auto shadow-sm" /> : (
+                            <div className="w-20 h-20 rounded-2xl bg-primary-100 border-2 border-primary-600 text-primary-700 font-bold text-2xl flex items-center justify-center mx-auto">{(student.name || 'S').split(' ').filter(Boolean).map((n) => n[0]).slice(0, 2).join('')}</div>
+                          )}
+                          <div><div className="font-bold text-base text-slate-900">{student.name}</div><div className="text-primary-700 font-semibold">{student.className} — Section {student.section}</div></div>
+                          <div className="bg-slate-50 p-3.5 rounded-xl text-left space-y-1.5 border border-slate-200">
+                            <div className="flex justify-between"><span className="text-slate-500">Roll / Adm No:</span><strong className="font-mono">{student.admissionNo}</strong></div>
+                            <div className="flex justify-between"><span className="text-slate-500">Father Name:</span><strong>{student.fatherName}</strong></div>
+                            <div className="flex justify-between"><span className="text-slate-500">Phone:</span><strong className="font-mono">{student.phone}</strong></div>
+                            <div className="pt-1 border-t text-[11px] text-slate-600"><strong>Address:</strong> {student.address}, {student.city}</div>
+                          </div>
+                          <div className="pt-2 flex justify-between items-center text-[10px] text-slate-400"><span>{school.phone}</span><span className="font-semibold text-slate-600">Principal Signature</span></div>
+                        </div>
+                      </div>
+                    )}
+                    {docType === 'admission' && (
+                      <div className="print-sheet bg-white border-2 border-slate-300 rounded-xl p-6 max-w-2xl w-full space-y-5 shadow-sm">
+                        <div className="text-center border-b-2 border-slate-200 pb-4">
+                          {school.logoUrl && <img src={school.logoUrl} alt={school.schoolName} className="w-12 h-12 rounded-xl object-cover mx-auto mb-2 border border-slate-200" />}
+                          <h2 className="text-xl font-bold text-slate-900 uppercase">{school.schoolName}</h2>
+                          <p className="text-slate-500 text-[11px]">{school.address} · {school.phone} · Reg: {school.registrationNo}</p>
+                          <p className="text-primary-700 font-bold text-sm mt-2 uppercase">Official Student Admission Form</p>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border">
+                          <div><span className="text-slate-500">Admission No:</span> <strong className="font-mono">{student.admissionNo}</strong></div>
+                          <div><span className="text-slate-500">Admission Date:</span> <strong>{formatPKDate(student.admissionDate)}</strong></div>
+                          <div><span className="text-slate-500">Student Name:</span> <strong>{student.name}</strong></div>
+                          <div><span className="text-slate-500">Class & Section:</span> <strong>{student.className} — Sec {student.section}</strong></div>
+                          <div><span className="text-slate-500">Gender:</span> <strong>{student.gender}</strong></div>
+                          <div><span className="text-slate-500">Date of Birth:</span> <strong>{formatPKDate(student.dateOfBirth)}</strong></div>
+                          <div><span className="text-slate-500">Father Name:</span> <strong>{student.fatherName}</strong></div>
+                          <div><span className="text-slate-500">Father CNIC:</span> <strong className="font-mono">{student.fatherCnic || '-'}</strong></div>
+                          <div><span className="text-slate-500">Contact Phone:</span> <strong className="font-mono">{student.phone}</strong></div>
+                          <div><span className="text-slate-500">City:</span> <strong>{student.city}</strong></div>
+                          <div className="sm:col-span-2"><span className="text-slate-500">Address:</span> <strong>{student.address}</strong></div>
+                          <div className="sm:col-span-2"><span className="text-slate-500">Previous School:</span> <strong>{student.previousSchool}</strong></div>
+                        </div>
+                        <div className="pt-8 flex justify-between font-semibold text-slate-600 border-t"><span>Parent / Guardian Signature</span><span>Principal Signature</span></div>
+                      </div>
+                    )}
+                    {docType === 'fee' && (selectedInvoice ? (
+                      <div className="print-sheet bg-white border-2 border-slate-800 rounded-xl p-6 max-w-xl w-full space-y-4 shadow-sm">
+                        <div className="text-center border-b pb-3"><h2 className="text-lg font-bold uppercase">{school.schoolName}</h2><p className="text-[11px] text-slate-500">{school.address} · {school.phone}</p><div className="mt-1.5 inline-block px-3 py-0.5 bg-slate-900 text-white rounded text-[11px] font-semibold">STUDENT FEE CHALLAN / RECEIPT ({selectedInvoice.month})</div></div>
+                        <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg border"><div><strong>Challan No:</strong> <span className="font-mono">{selectedInvoice.invoiceNo}</span></div><div><strong>Due Date:</strong> {formatPKDate(selectedInvoice.dueDate)}</div><div><strong>Student:</strong> {student.name}</div><div><strong>Adm No:</strong> <span className="font-mono">{student.admissionNo}</span></div><div><strong>Class:</strong> {student.className} - Sec {student.section}</div><div><strong>Phone:</strong> <span className="font-mono">{student.phone}</span></div></div>
+                        <div className="space-y-1.5 border-t pt-3">{(selectedInvoice.items || []).map((it, idx) => <div key={idx} className="flex justify-between"><span>{it.title}</span><span>{formatPKR(it.amount)}</span></div>)}{selectedInvoice.discount > 0 && <div className="flex justify-between text-emerald-700"><span>Discount</span><span>-{formatPKR(selectedInvoice.discount)}</span></div>}{selectedInvoice.arrears > 0 && <div className="flex justify-between text-amber-700"><span>Arrears</span><span>+{formatPKR(selectedInvoice.arrears)}</span></div>}<div className="flex justify-between font-bold text-sm border-t pt-2"><span>Total Payable</span><span>{formatPKR(selectedInvoice.totalAmount)}</span></div><div className="flex justify-between text-emerald-700 font-semibold"><span>Paid</span><span>{formatPKR(selectedInvoice.paidAmount)}</span></div><div className="flex justify-between text-rose-700 font-bold"><span>Balance</span><span>{formatPKR(selectedInvoice.balance)}</span></div></div>
+                        <p className="text-[10px] text-slate-400 text-center border-t pt-2">{school.feeSettings?.voucherFooterNote}</p>
+                      </div>
+                    ) : <div className="bg-white border rounded-xl p-8 text-center text-slate-400 max-w-md w-full">No fee invoices found for {student.name}.</div>)}
+                    {docType === 'leaving' && (
+                      <div className="print-sheet bg-white border-2 border-slate-800 rounded-xl p-6 sm:p-8 max-w-2xl w-full space-y-5 shadow-sm">
+                        <div className="text-center border-b-2 border-slate-800 pb-4"><h2 className="text-xl font-bold uppercase">{school.schoolName}</h2><p className="text-slate-500 text-[11px]">{school.address} · Reg: {school.registrationNo}</p><h3 className="font-bold text-base text-primary-800 mt-2 underline">SCHOOL LEAVING CERTIFICATE</h3></div>
+                        <div className="flex justify-between font-medium"><span>Certificate No: <strong className="font-mono">{certFields.certNo}</strong></span><span>Issue Date: <strong>{formatPKDate(certFields.issueDate)}</strong></span></div>
+                        <p className="text-sm leading-relaxed text-slate-800">This is to certify that <strong className="underline">{student.name}</strong>, Son/Daughter of <strong className="underline">{student.fatherName}</strong> (Admission No: <strong className="font-mono">{student.admissionNo}</strong>), born on <strong>{formatPKDate(student.dateOfBirth)}</strong>, was a bona fide student of <strong>{student.className} (Section {student.section})</strong> from <strong>{formatPKDate(student.admissionDate)}</strong>.</p>
+                        <div className="bg-slate-50 p-3.5 rounded-lg border space-y-1.5"><div><strong>Reason for Leaving:</strong> {certFields.reason}</div><div><strong>Conduct & Character:</strong> {certFields.conduct}</div><div><strong>Dues Status:</strong> {certFields.duesNote}</div><div><strong>Remarks:</strong> {certFields.remarks}</div></div>
+                        <div className="pt-10 flex justify-between font-semibold text-slate-600"><span>Office Incharge</span><span>Principal ({school.schoolName})</span></div>
+                      </div>
+                    )}
+                    {docType === 'bonafide' && (
+                      <div className="print-sheet bg-white border-2 border-primary-800 rounded-xl p-6 sm:p-8 max-w-2xl w-full space-y-5 shadow-sm">
+                        <div className="text-center border-b-2 border-primary-800 pb-4"><h2 className="text-xl font-bold uppercase">{school.schoolName}</h2><p className="text-slate-500 text-[11px]">{school.address} · Reg: {school.registrationNo}</p><h3 className="font-bold text-base text-primary-800 mt-2 underline">BONAFIDE / CHARACTER CERTIFICATE</h3></div>
+                        <div className="flex justify-between font-medium"><span>Ref No: <strong className="font-mono">{certFields.certNo}</strong></span><span>Date: <strong>{formatPKDate(certFields.issueDate)}</strong></span></div>
+                        <p className="text-sm leading-relaxed text-slate-800">It is certified that <strong className="underline">{student.name}</strong>, Son/Daughter of <strong className="underline">{student.fatherName}</strong> (Admission No: <strong className="font-mono">{student.admissionNo}</strong>), is a regular and bona fide student of <strong>{student.className} (Section {student.section})</strong> at <strong>{school.schoolName}</strong>.</p>
+                        <div className="bg-slate-50 p-3.5 rounded-lg border space-y-1.5"><div><strong>Conduct & Character:</strong> {certFields.conduct}</div><div><strong>Issued For:</strong> {certFields.bonafidePurpose}</div></div>
+                        <div className="pt-10 flex justify-between font-semibold text-slate-600"><span>Class Teacher / Office</span><span>Principal ({school.schoolName})</span></div>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex justify-between font-medium">
-                    <span>Certificate No: <strong className="font-mono">{certFields.certNo}</strong></span>
-                    <span>Issue Date: <strong>{formatPKDate(certFields.issueDate)}</strong></span>
-                  </div>
-                  <p className="text-sm leading-relaxed text-slate-800">
-                    This is to certify that <strong className="underline">{student.name}</strong>, Son/Daughter of{' '}
-                    <strong className="underline">{student.fatherName}</strong> (Admission No:{' '}
-                    <strong className="font-mono">{student.admissionNo}</strong>), born on{' '}
-                    <strong>{formatPKDate(student.dateOfBirth)}</strong>, was a bona fide student of{' '}
-                    <strong>{student.className} (Section {student.section})</strong> from <strong>{formatPKDate(student.admissionDate)}</strong>.
-                  </p>
-                  <div className="bg-slate-50 p-3.5 rounded-lg border space-y-1.5">
-                    <div><strong>Reason for Leaving:</strong> {certFields.reason}</div>
-                    <div><strong>Conduct & Character:</strong> {certFields.conduct}</div>
-                    <div><strong>Dues Status:</strong> {certFields.duesNote}</div>
-                    <div><strong>Remarks:</strong> {certFields.remarks}</div>
-                  </div>
-                  <div className="pt-10 flex justify-between font-semibold text-slate-600">
-                    <span>Office Incharge</span>
-                    <span>Principal ({school.schoolName})</span>
-                  </div>
-                </div>
-              )}
+                )}
 
-              {docType === 'bonafide' && (
-                <div className="print-sheet bg-white border-2 border-primary-800 rounded-xl p-6 sm:p-8 max-w-2xl w-full space-y-5 shadow-sm">
-                  <div className="text-center border-b-2 border-primary-800 pb-4">
-                    <h2 className="text-xl font-bold uppercase">{school.schoolName}</h2>
-                    <p className="text-slate-500 text-[11px]">{school.address} · Reg: {school.registrationNo}</p>
-                    <h3 className="font-bold text-base text-primary-800 mt-2 underline">BONAFIDE / CHARACTER CERTIFICATE</h3>
-                  </div>
-                  <div className="flex justify-between font-medium">
-                    <span>Ref No: <strong className="font-mono">{certFields.certNo}</strong></span>
-                    <span>Date: <strong>{formatPKDate(certFields.issueDate)}</strong></span>
-                  </div>
-                  <p className="text-sm leading-relaxed text-slate-800">
-                    It is certified that <strong className="underline">{student.name}</strong>, Son/Daughter of{' '}
-                    <strong className="underline">{student.fatherName}</strong> (Admission No:{' '}
-                    <strong className="font-mono">{student.admissionNo}</strong>), is a regular and bona fide student of{' '}
-                    <strong>{student.className} (Section {student.section})</strong> at <strong>{school.schoolName}</strong>.
-                  </p>
-                  <div className="bg-slate-50 p-3.5 rounded-lg border space-y-1.5">
-                    <div><strong>Conduct & Character:</strong> {certFields.conduct}</div>
-                    <div><strong>Issued For:</strong> {certFields.bonafidePurpose}</div>
-                  </div>
-                  <div className="pt-10 flex justify-between font-semibold text-slate-600">
-                    <span>Class Teacher / Office</span>
-                    <span>Principal ({school.schoolName})</span>
-                  </div>
+                {/* Action buttons below document */}
+                <div className="flex gap-3 justify-center pt-2 no-print">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const docTitle = DOC_TYPES.find((d) => d.id === docType)?.label || docType;
+                      try {
+                        await logDocument({ docType, docTitle, certNo: certFields.certNo, studentId: student?.id || '', studentName: student?.name || selectedStaff?.name || '', admissionNo: student?.admissionNo || selectedStaff?.employeeCode || '', classId: student?.classId || '', className: student?.className || selectedStaff?.designation || '', section: student?.section || '', certFields: (docType === 'leaving' || docType === 'bonafide') ? certFields : null, invoiceId: docType === 'fee' ? selectedInvoiceId : '' }).unwrap();
+                        dispatch(pushToast({ message: `Saved to record.` }));
+                      } catch (err) {
+                        dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Failed to save.' }));
+                      }
+                    }}
+                    className="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-2"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-primary-600" /> Save to Record
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const docTitle = DOC_TYPES.find((d) => d.id === docType)?.label || docType;
+                      try { await logDocument({ docType, docTitle, certNo: certFields.certNo, studentId: student?.id || '', studentName: student?.name || selectedStaff?.name || '', admissionNo: student?.admissionNo || selectedStaff?.employeeCode || '', classId: student?.classId || '', className: student?.className || selectedStaff?.designation || '', section: student?.section || '', certFields: (docType === 'leaving' || docType === 'bonafide') ? certFields : null, invoiceId: docType === 'fee' ? selectedInvoiceId : '' }).unwrap(); } catch {}
+                      window.print();
+                    }}
+                    className="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-2"
+                  >
+                    <Printer className="w-4 h-4" /> Print / Save PDF
+                  </button>
                 </div>
-              )}
-            </div>
-          )}
+              </>
+            )}
+          </Modal>
 
           </>
           )}
