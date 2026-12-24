@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
-import { Download, Eye, FolderArchive, History, Lock, RotateCcw, Trash2 } from 'lucide-react';
+import { Download, Eye, Filter, FolderArchive, History, Lock, RotateCcw, Trash2 } from 'lucide-react';
 import {
   useClearHistoryMutation,
   useGetRecordsQuery,
@@ -22,6 +22,34 @@ import Modal from '../../components/ui/Modal.jsx';
 import { TableSkeleton } from '../../components/ui/Skeleton.jsx';
 import SearchInput from '../../components/ui/SearchInput.jsx';
 import { downloadCSV, formatPKR, ROLE_NAMES } from '../../utils/pkHelpers.js';
+
+const MODULE_COLORS = {
+  Auth:          'bg-violet-100 text-violet-700 border-violet-200',
+  Students:      'bg-sky-100 text-sky-700 border-sky-200',
+  Staff:         'bg-orange-100 text-orange-700 border-orange-200',
+  Fees:          'bg-emerald-100 text-emerald-700 border-emerald-200',
+  Finance:       'bg-lime-100 text-lime-700 border-lime-200',
+  Attendance:    'bg-cyan-100 text-cyan-700 border-cyan-200',
+  Academics:     'bg-indigo-100 text-indigo-700 border-indigo-200',
+  Examinations:  'bg-pink-100 text-pink-700 border-pink-200',
+  Timetable:     'bg-amber-100 text-amber-700 border-amber-200',
+  Events:        'bg-rose-100 text-rose-700 border-rose-200',
+  Documents:     'bg-teal-100 text-teal-700 border-teal-200',
+  Communication: 'bg-blue-100 text-blue-700 border-blue-200',
+  Complaints:    'bg-red-100 text-red-700 border-red-200',
+  Users:         'bg-primary-100 text-primary-700 border-primary-200',
+  Records:       'bg-slate-200 text-slate-700 border-slate-300',
+  Settings:      'bg-gray-100 text-gray-700 border-gray-200',
+};
+
+function ModuleBadge({ module }) {
+  const cls = MODULE_COLORS[module] || 'bg-slate-100 text-slate-600 border-slate-200';
+  return (
+    <span className={`inline-block px-2 py-0.5 rounded-md border text-[10.5px] font-semibold whitespace-nowrap ${cls}`}>
+      {module}
+    </span>
+  );
+}
 
 export default function RecordsScreen() {
   const dispatch = useDispatch();
@@ -98,113 +126,139 @@ export default function RecordsScreen() {
 
   return (
     <div>
-      <PageHeader
-        title="Records & Archive"
-        subtitle="Deleted student records with full preserved history, restore controls, and complete school audit trail"
-      />
+      {/* ── Mobile header ─────────────────────────────────────────── */}
+      <div className="flex items-center justify-between gap-2 mb-4 sm:hidden">
+        <div>
+          <h2 className="text-base font-bold text-slate-900">Records & Archive</h2>
+          <p className="text-[11px] text-slate-500">Deleted records, restore controls &amp; audit trail</p>
+        </div>
+      </div>
+      {/* ── Desktop header ────────────────────────────────────────── */}
+      <div className="hidden sm:block">
+        <PageHeader
+          title="Records & Archive"
+          subtitle="Deleted student records with full preserved history, restore controls, and complete school audit trail"
+        />
+      </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5 text-xs">
+      {/* ── Stat cards — 3 cols always ────────────────────────────── */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-5 text-xs">
         <button
           type="button"
           onClick={() => setTab('deleted')}
-          className={`text-left bg-white border rounded-xl p-4 flex items-center justify-between transition-all hover:-translate-y-0.5 hover:border-rose-400 ${tab === 'deleted' ? 'border-rose-500 ring-2 ring-rose-100' : ''}`}
+          className="text-left bg-white border border-slate-200 rounded-xl p-3 sm:p-4 flex flex-col justify-between gap-2 transition-all hover:-translate-y-0.5 hover:border-rose-400 hover:shadow-sm"
         >
-          <div>
-            <div className="text-slate-500">Archived / Deleted Students</div>
-            <div className="text-2xl font-bold text-rose-700 mt-1">{stats.archivedStudentsCount}</div>
-            <div className="text-[10px] text-rose-600 font-semibold mt-0.5">Click to open Deleted Folder</div>
+          <div className="flex items-start justify-between gap-1">
+            <div className="text-[10px] sm:text-xs text-slate-500 leading-tight">Archived / Deleted Students</div>
+            <FolderArchive className="w-5 h-5 sm:w-7 sm:h-7 text-rose-400 shrink-0" />
           </div>
-          <FolderArchive className="w-7 h-7 text-rose-500" />
+          <div>
+            <div className="text-xl sm:text-2xl font-bold text-rose-700">{stats.archivedStudentsCount}</div>
+            <div className="text-[9px] sm:text-[10px] text-rose-600 font-semibold mt-0.5 leading-tight">Click to open Deleted Folder</div>
+          </div>
         </button>
         <button
           type="button"
           onClick={() => navigate('/students')}
-          className="text-left bg-white border rounded-xl p-4 flex items-center justify-between transition-all hover:-translate-y-0.5 hover:border-primary-400"
+          className="text-left bg-white border border-slate-200 rounded-xl p-3 sm:p-4 flex flex-col justify-between gap-2 transition-all hover:-translate-y-0.5 hover:border-primary-400 hover:shadow-sm"
         >
-          <div>
-            <div className="text-slate-500">Active Students</div>
-            <div className="text-2xl font-bold text-primary-700 mt-1">{stats.activeStudentsCount}</div>
-            <div className="text-[10px] text-primary-600 font-semibold mt-0.5">Click to open Student Directory</div>
+          <div className="flex items-start justify-between gap-1">
+            <div className="text-[10px] sm:text-xs text-slate-500 leading-tight">Active Students</div>
+            <RotateCcw className="w-5 h-5 sm:w-7 sm:h-7 text-primary-400 shrink-0" />
           </div>
-          <RotateCcw className="w-7 h-7 text-primary-600" />
+          <div>
+            <div className="text-xl sm:text-2xl font-bold text-primary-700">{stats.activeStudentsCount}</div>
+            <div className="text-[9px] sm:text-[10px] text-primary-600 font-semibold mt-0.5 leading-tight">Click to open Student Directory</div>
+          </div>
         </button>
         <button
           type="button"
           onClick={() => setTab('history')}
-          className={`text-left bg-white border rounded-xl p-4 flex items-center justify-between transition-all hover:-translate-y-0.5 hover:border-indigo-400 ${tab === 'history' ? 'border-indigo-500 ring-2 ring-indigo-100' : ''}`}
+          className="text-left bg-white border border-slate-200 rounded-xl p-3 sm:p-4 flex flex-col justify-between gap-2 transition-all hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-sm"
         >
-          <div>
-            <div className="text-slate-500">Saved Audit History Events</div>
-            <div className="text-2xl font-bold text-slate-900 mt-1">{stats.totalAuditCount}</div>
-            <div className="text-[10px] text-indigo-600 font-semibold mt-0.5">Click to view Audit Trail</div>
+          <div className="flex items-start justify-between gap-1">
+            <div className="text-[10px] sm:text-xs text-slate-500 leading-tight">Saved Audit History Events</div>
+            <History className="w-5 h-5 sm:w-7 sm:h-7 text-indigo-400 shrink-0" />
           </div>
-          <History className="w-7 h-7 text-indigo-500" />
+          <div>
+            <div className="text-xl sm:text-2xl font-bold text-slate-900">{stats.totalAuditCount}</div>
+            <div className="text-[9px] sm:text-[10px] text-indigo-600 font-semibold mt-0.5 leading-tight">Click to view Audit Trail</div>
+          </div>
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5 border-b pb-3">
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => setTab('history')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'history' ? 'bg-primary-600 text-white' : 'bg-white border text-slate-600'}`}>
-            Complete School History ({auditLogs.length})
-          </button>
-          <button onClick={() => setTab('sessions')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'sessions' ? 'bg-primary-600 text-white' : 'bg-white border text-slate-600'}`}>
-            Archived Sessions ({archivedSessions.length})
-          </button>
-          <button onClick={() => setTab('deleted')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'deleted' ? 'bg-primary-600 text-white' : 'bg-white border text-slate-600'}`}>
-            Deleted Students Folder ({deletedStudents.length})
-          </button>
-          <button onClick={() => setTab('deletedUsers')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'deletedUsers' ? 'bg-primary-600 text-white' : 'bg-white border text-slate-600'}`}>
-            Deleted Users &amp; Staff ({deletedUsers.length})
-          </button>
-          <button onClick={() => setTab('deletedDocs')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'deletedDocs' ? 'bg-primary-600 text-white' : 'bg-white border text-slate-600'}`}>
-            Deleted Docs &amp; Result Cards ({deletedDocuments.length + deletedResultCards.length})
-          </button>
-          <button onClick={() => setTab('complaints')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'complaints' ? 'bg-primary-600 text-white' : 'bg-white border text-slate-600'}`}>
-            Complaints ({complaints.length})
-          </button>
-          {tab === 'history' && isAdmin && (
-            <button
-              onClick={() => { setClearCreds({ adminEmail: user?.email || '', password: '' }); setClearError(''); setClearModal(true); }}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 inline-flex items-center gap-1"
-            >
-              <Trash2 className="w-3.5 h-3.5" /> Clear History
-            </button>
-          )}
+      {/* ── Tab bar — scrollable on mobile, no visible scrollbar ──── */}
+      <div className="mb-4">
+        <div className="overflow-x-auto pb-0 -mx-1 px-1" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+          <div className="flex items-center gap-2 whitespace-nowrap w-max">
+            {[
+              { id: 'history',      label: `Complete School History (${auditLogs.length})` },
+              { id: 'sessions',     label: `Archived Sessions (${archivedSessions.length})` },
+              { id: 'deleted',      label: `Deleted Students Folder (${deletedStudents.length})` },
+              { id: 'deletedUsers', label: `Deleted Users & Staff (${deletedUsers.length})` },
+              { id: 'deletedDocs',  label: `Deleted Docs & Result Cards (${deletedDocuments.length + deletedResultCards.length})` },
+              { id: 'complaints',   label: `Complaints (${complaints.length})` },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                  tab === t.id ? 'bg-primary-600 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+            {tab === 'history' && isAdmin && (
+              <button
+                type="button"
+                onClick={() => { setClearCreds({ adminEmail: user?.email || '', password: '' }); setClearError(''); setClearModal(true); }}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 inline-flex items-center gap-1 shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Clear History
+              </button>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2 text-xs">
+      </div>
+
+      {/* ── Search + filter bar ───────────────────────────────────── */}
+      <div className="bg-white border border-slate-200 rounded-xl p-3 mb-4 text-xs">
+        <div className="flex gap-2">
           <SearchInput
-            className="w-60"
+            className="flex-1"
             placeholder="Search records or history..."
             value={search}
             onChange={setSearch}
           />
           {tab === 'history' && (
-            <>
-              <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} className="px-3 py-2 border rounded-lg bg-white">
-                <option value="">All Modules</option>
-                {['Auth', 'Students', 'Records', 'Academics', 'Attendance', 'Fees', 'Finance', 'Staff', 'Examinations', 'Timetable', 'Events', 'Documents', 'Communication', 'Complaints', 'Users', 'Settings'].map((m) => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={!auditLogs.length}
-                onClick={() => {
-                  downloadCSV('school-audit-history.csv', auditLogs.map((l) => ({
-                    Timestamp: l.timestamp,
-                    Module: l.module,
-                    Action: l.action,
-                    User: l.userName,
-                    Role: l.role,
-                    Details: l.details,
-                  })));
-                  dispatch(pushToast({ message: `Exported ${auditLogs.length} audit event(s).` }));
-                }}
-                className="px-3 py-2 rounded-lg bg-white border hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1 disabled:opacity-50"
-              >
-                <Download className="w-3.5 h-3.5" /> Export CSV
-              </button>
-            </>
+            <select
+              value={moduleFilter}
+              onChange={(e) => setModuleFilter(e.target.value)}
+              className="px-2 py-2 border border-slate-200 rounded-lg bg-white text-xs max-w-[130px] sm:max-w-none"
+            >
+              <option value="">All Modules</option>
+              {['Auth','Students','Records','Academics','Attendance','Fees','Finance','Staff','Examinations','Timetable','Events','Documents','Communication','Complaints','Users','Settings'].map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          )}
+          {tab === 'history' && (
+            <button
+              type="button"
+              disabled={!auditLogs.length}
+              onClick={() => {
+                downloadCSV('school-audit-history.csv', auditLogs.map((l) => ({
+                  Timestamp: l.timestamp, Module: l.module, Action: l.action,
+                  User: l.userName, Role: l.role, Details: l.details,
+                })));
+                dispatch(pushToast({ message: `Exported ${auditLogs.length} audit event(s).` }));
+              }}
+              className="shrink-0 flex items-center gap-1 px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-lg disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Export CSV</span>
+            </button>
           )}
         </div>
       </div>
@@ -212,8 +266,8 @@ export default function RecordsScreen() {
       {isLoading ? (
         <TableSkeleton rows={6} cols={6} />
       ) : tab === 'deletedUsers' ? (
-        <div className="bg-white border rounded-xl shadow-sm overflow-x-auto lg:overflow-x-visible text-[11.5px]">
-          <table className="w-full text-left">
+        <div className="bg-white border rounded-xl shadow-sm overflow-x-auto thin-scroll text-[11.5px]">
+          <table className="w-full text-left" style={{ minWidth: '580px' }}>
             <thead>
               <tr className="bg-slate-50 border-b text-slate-500 text-[10.5px] uppercase whitespace-nowrap">
                 <th className="py-2.5 px-2.5">User Name</th>
@@ -268,8 +322,8 @@ export default function RecordsScreen() {
           </table>
         </div>
       ) : tab === 'deleted' ? (
-        <div className="bg-white border rounded-xl shadow-sm overflow-x-auto lg:overflow-x-visible text-[11.5px]">
-          <table className="w-full text-left">
+        <div className="bg-white border rounded-xl shadow-sm overflow-x-auto thin-scroll text-[11.5px]">
+          <table className="w-full text-left" style={{ minWidth: '620px' }}>
             <thead>
               <tr className="bg-slate-50 border-b text-slate-500 text-[10.5px] uppercase whitespace-nowrap">
                 <th className="py-2.5 px-2.5">Adm No</th>
@@ -329,8 +383,8 @@ export default function RecordsScreen() {
           </table>
         </div>
       ) : tab === 'sessions' ? (
-        <div className="bg-white border rounded-xl shadow-sm overflow-x-auto lg:overflow-x-visible text-[11.5px]">
-          <table className="w-full text-left">
+        <div className="bg-white border rounded-xl shadow-sm overflow-x-auto thin-scroll text-[11.5px]">
+          <table className="w-full text-left" style={{ minWidth: '560px' }}>
             <thead>
               <tr className="bg-slate-50 border-b text-slate-500 text-[10.5px] uppercase whitespace-nowrap">
                 <th className="py-2.5 px-2.5">Archived At</th>
@@ -363,8 +417,8 @@ export default function RecordsScreen() {
           </table>
         </div>
       ) : tab === 'complaints' ? (
-        <div className="bg-white border rounded-xl shadow-sm overflow-x-auto lg:overflow-x-visible text-[11.5px]">
-          <table className="w-full text-left">
+        <div className="bg-white border rounded-xl shadow-sm overflow-x-auto thin-scroll text-[11.5px]">
+          <table className="w-full text-left" style={{ minWidth: '700px' }}>
             <thead>
               <tr className="bg-slate-50 border-b text-slate-500 text-[10.5px] uppercase whitespace-nowrap">
                 <th className="py-2.5 px-2.5">Ticket</th>
@@ -410,32 +464,52 @@ export default function RecordsScreen() {
           </table>
         </div>
       ) : tab === 'history' ? (
-        <div className="bg-white border rounded-xl shadow-sm overflow-x-auto lg:overflow-x-visible text-[11.5px]">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-slate-50 border-b text-slate-500 text-[10.5px] uppercase whitespace-nowrap">
-                <th className="py-2.5 px-2.5">Timestamp</th>
-                <th className="py-2.5 px-2.5">Module</th>
-                <th className="py-2.5 px-2.5">Action</th>
-                <th className="py-2.5 px-2.5">User</th>
-                <th className="py-2.5 px-2.5">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {auditLogs.map((a) => (
-                <tr key={a.id} className="hover:bg-slate-50">
-                  <td className="py-2 px-2.5 text-slate-500 whitespace-nowrap font-mono text-[10.5px]">{a.timestamp}</td>
-                  <td className="py-2 px-2.5"><Badge label={a.module} /></td>
-                  <td className="py-2 px-2.5 font-mono text-[10.5px] font-semibold text-slate-700 break-words">{a.action}</td>
-                  <td className="py-2 px-2.5">{a.userName} <span className="text-[10px] text-slate-400">({a.role})</span></td>
-                  <td className="py-2 px-2.5 text-slate-800">{a.details}</td>
+        <div className="bg-white border rounded-xl shadow-sm overflow-hidden text-[11.5px]">
+          {/* Mobile cards */}
+          <div className="sm:hidden divide-y divide-slate-100">
+            {auditLogs.map((a) => (
+              <div key={a.id} className="p-3 space-y-1">
+                <div className="flex items-start justify-between gap-2">
+                  <ModuleBadge module={a.module} />
+                  <span className="font-mono text-[10px] text-slate-400 shrink-0">{a.timestamp}</span>
+                </div>
+                <div className="font-mono text-[10.5px] font-semibold text-slate-700">{a.action}</div>
+                <div className="text-[11px] text-slate-800">{a.details}</div>
+                <div className="text-[10px] text-slate-500">{a.userName} · {a.role}</div>
+              </div>
+            ))}
+            {auditLogs.length === 0 && (
+              <div className="py-8 text-center text-slate-400 text-xs">No activity history matches your search.</div>
+            )}
+          </div>
+          {/* Desktop table */}
+          <div className="hidden sm:block overflow-x-auto thin-scroll">
+            <table className="w-full text-left" style={{ minWidth: '700px' }}>
+              <thead>
+                <tr className="bg-slate-50 border-b text-slate-500 text-[10.5px] uppercase whitespace-nowrap">
+                  <th className="py-2.5 px-2.5">Timestamp</th>
+                  <th className="py-2.5 px-2.5">Module</th>
+                  <th className="py-2.5 px-2.5">Action</th>
+                  <th className="py-2.5 px-2.5">User</th>
+                  <th className="py-2.5 px-2.5">Details</th>
                 </tr>
-              ))}
-              {auditLogs.length === 0 && (
-                <tr><td colSpan={5} className="py-8 text-center text-slate-400">No activity history matches your search.</td></tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y">
+                {auditLogs.map((a) => (
+                  <tr key={a.id} className="hover:bg-slate-50">
+                    <td className="py-2 px-2.5 text-slate-500 whitespace-nowrap font-mono text-[10.5px]">{a.timestamp}</td>
+                    <td className="py-2 px-2.5"><ModuleBadge module={a.module} /></td>
+                    <td className="py-2 px-2.5 font-mono text-[10.5px] font-semibold text-slate-700 break-words">{a.action}</td>
+                    <td className="py-2 px-2.5">{a.userName} <span className="text-[10px] text-slate-400">({a.role})</span></td>
+                    <td className="py-2 px-2.5 text-slate-800">{a.details}</td>
+                  </tr>
+                ))}
+                {auditLogs.length === 0 && (
+                  <tr><td colSpan={5} className="py-8 text-center text-slate-400">No activity history matches your search.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : null}
 
