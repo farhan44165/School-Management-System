@@ -359,7 +359,7 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
                     type="button"
                     onClick={() => setNotifOpen(false)}
                     aria-label="Close notifications"
-                    className="hidden p-1 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors sm:inline-flex"
+                    className="p-1 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors inline-flex"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>

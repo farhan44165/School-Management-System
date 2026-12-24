@@ -14,7 +14,6 @@ const DOC_TYPES = [
   { id: 'idcard',    label: 'Student ID Card',                   target: 'student' },
   { id: 'staffcard', label: 'Staff / Teacher ID Card',           target: 'staff'   },
   { id: 'admission', label: 'Admission Form',                    target: 'student' },
-  { id: 'fee',       label: 'Fee Challan / Receipt',             target: 'student' },
   { id: 'leaving',   label: 'School Leaving Certificate (SLC)',  target: 'student' },
   { id: 'bonafide',  label: 'Character / Bonafide Certificate',  target: 'student' },
 ];
@@ -37,6 +36,7 @@ export default function DocumentsScreen() {
   const [studentPage, setStudentPage] = useState(1);
   const [showCustomize, setShowCustomize] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [lastSavedKey, setLastSavedKey] = useState('');
 
   const { data: clsRes } = useGetClassesQuery();
   const { data: stdRes, isLoading } = useGetStudentsQuery({ limit: 1000 });
@@ -116,61 +116,7 @@ export default function DocumentsScreen() {
       <PageHeader
         title="Printable School Documents"
         subtitle="Search any student by Class, Section, Name, Roll No, or Phone to generate and print official documents"
-        actions={
-          (activeTab === 'generate' && (student || selectedStaff)) ? (
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={async () => {
-                if (!student && !selectedStaff) return;
-                const docTitle = DOC_TYPES.find((d) => d.id === docType)?.label || docType;
-                try {
-                  await logDocument({
-                    docType, docTitle, certNo: certFields.certNo,
-                    studentId: student?.id || '',
-                    studentName: student?.name || selectedStaff?.name || '',
-                    admissionNo: student?.admissionNo || selectedStaff?.employeeCode || '',
-                    classId: student?.classId || '',
-                    className: student?.className || selectedStaff?.designation || '',
-                    section: student?.section || '',
-                    certFields: (docType === 'leaving' || docType === 'bonafide') ? certFields : null,
-                    invoiceId: docType === 'fee' ? selectedInvoiceId : '',
-                  }).unwrap();
-                  dispatch(pushToast({ message: `Saved ${docTitle} record for ${student?.name || selectedStaff?.name}.` }));
-                } catch (err) {
-                  dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Failed to save document record.' }));
-                }
-              }}
-              className="px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
-            >
-              <CheckCircle2 className="w-4 h-4 text-primary-600" /> Save to Record
-            </button>
-            <button
-              onClick={async () => {
-                if (student || selectedStaff) {
-                  const docTitle = DOC_TYPES.find((d) => d.id === docType)?.label || docType;
-                  try {
-                    await logDocument({
-                      docType, docTitle, certNo: certFields.certNo,
-                      studentId: student?.id || '',
-                      studentName: student?.name || selectedStaff?.name || '',
-                      admissionNo: student?.admissionNo || selectedStaff?.employeeCode || '',
-                      classId: student?.classId || '',
-                      className: student?.className || selectedStaff?.designation || '',
-                      section: student?.section || '',
-                      certFields: (docType === 'leaving' || docType === 'bonafide') ? certFields : null,
-                      invoiceId: docType === 'fee' ? selectedInvoiceId : '',
-                    }).unwrap();
-                  } catch {}
-                }
-                window.print();
-              }}
-              className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
-            >
-              <Printer className="w-4 h-4" /> Print / Save PDF
-            </button>
-          </div>
-          ) : null
-        }
+        actions={null}
       />
 
       {isLoading ? (
@@ -178,11 +124,11 @@ export default function DocumentsScreen() {
       ) : (
         <>
           {/* Top-level Tabs: Generate Document vs Issued Documents History */}
-          <div className="inline-flex flex-wrap gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 mb-5 no-print">
+          <div className="flex gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 mb-5 no-print overflow-x-auto hide-scroll">
             <button
               type="button"
               onClick={() => setActiveTab('generate')}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`shrink-0 px-4 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
                 activeTab === 'generate' ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -191,7 +137,7 @@ export default function DocumentsScreen() {
             <button
               type="button"
               onClick={() => setActiveTab('history')}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
+              className={`shrink-0 px-4 py-2 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
                 activeTab === 'history' ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -511,7 +457,7 @@ export default function DocumentsScreen() {
           {/* ── DOCUMENT PREVIEW MODAL ── */}
           <Modal
             open={previewOpen && !!(student || selectedStaff) && !!school}
-            onClose={() => { setPreviewOpen(false); setShowCustomize(false); }}
+            onClose={() => { setPreviewOpen(false); setShowCustomize(false); setStudentId(''); setStaffId(''); setLastSavedKey(''); }}
             title={DOC_TYPES.find((d) => d.id === docType)?.label || 'Document Preview'}
             maxWidth="max-w-xl"
             printable
@@ -519,7 +465,7 @@ export default function DocumentsScreen() {
             {/* Customize panel inside modal */}
             {(student || selectedStaff) && school && (
               <>
-                <div className="bg-white border border-slate-200 rounded-xl mb-4 overflow-hidden">
+                <div className="bg-white border border-slate-200 rounded-xl mb-4 overflow-hidden no-print">
                   <button
                     type="button"
                     onClick={() => setShowCustomize((v) => !v)}
@@ -684,25 +630,17 @@ export default function DocumentsScreen() {
                     type="button"
                     onClick={async () => {
                       const docTitle = DOC_TYPES.find((d) => d.id === docType)?.label || docType;
+                      const key = `${docType}-${student?.id || selectedStaff?.id}-${certFields.certNo}-${selectedInvoiceId}`;
                       try {
-                        await logDocument({ docType, docTitle, certNo: certFields.certNo, studentId: student?.id || '', studentName: student?.name || selectedStaff?.name || '', admissionNo: student?.admissionNo || selectedStaff?.employeeCode || '', classId: student?.classId || '', className: student?.className || selectedStaff?.designation || '', section: student?.section || '', certFields: (docType === 'leaving' || docType === 'bonafide') ? certFields : null, invoiceId: docType === 'fee' ? selectedInvoiceId : '' }).unwrap();
-                        dispatch(pushToast({ message: `Saved to record.` }));
-                      } catch (err) {
-                        dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Failed to save.' }));
-                      }
-                    }}
-                    className="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-2"
-                  >
-                    <CheckCircle2 className="w-4 h-4 text-primary-600" /> Save to Record
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const docTitle = DOC_TYPES.find((d) => d.id === docType)?.label || docType;
-                      try { await logDocument({ docType, docTitle, certNo: certFields.certNo, studentId: student?.id || '', studentName: student?.name || selectedStaff?.name || '', admissionNo: student?.admissionNo || selectedStaff?.employeeCode || '', classId: student?.classId || '', className: student?.className || selectedStaff?.designation || '', section: student?.section || '', certFields: (docType === 'leaving' || docType === 'bonafide') ? certFields : null, invoiceId: docType === 'fee' ? selectedInvoiceId : '' }).unwrap(); } catch {}
+                        if (key !== lastSavedKey) {
+                          await logDocument({ docType, docTitle, certNo: certFields.certNo, studentId: student?.id || '', studentName: student?.name || selectedStaff?.name || '', admissionNo: student?.admissionNo || selectedStaff?.employeeCode || '', classId: student?.classId || '', className: student?.className || selectedStaff?.designation || '', section: student?.section || '', certFields: (docType === 'leaving' || docType === 'bonafide') ? certFields : null, invoiceId: docType === 'fee' ? selectedInvoiceId : '' }).unwrap();
+                          setLastSavedKey(key);
+                          dispatch(pushToast({ message: `${docTitle} saved to record.` }));
+                        }
+                      } catch {}
                       window.print();
                     }}
-                    className="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-2"
+                    className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-2"
                   >
                     <Printer className="w-4 h-4" /> Print / Save PDF
                   </button>
@@ -739,81 +677,47 @@ export default function DocumentsScreen() {
                 )}
               </div>
             </div>
-            <div className="overflow-x-auto thin-scroll text-xs">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="bg-slate-50 border-b text-[11px] text-slate-500 uppercase whitespace-nowrap">
-                    <th className="py-2 px-3">Date & Time (PKT)</th>
-                    <th className="py-2 px-3">Document Type</th>
-                    <th className="py-2 px-3">Ref / Cert No</th>
-                    <th className="py-2 px-3">Student</th>
-                    <th className="py-2 px-3">Class & Section</th>
-                    <th className="py-2 px-3">Issued By</th>
-                    <th className="py-2 px-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {(docLogRes?.data || []).map((log) => (
-                    <tr
-                      key={log.id}
-                      onClick={() => {
-                        setDocType(log.docType || 'idcard');
-                        if (log.studentId) setStudentId(log.studentId);
-                        if (log.certFields) setCertFields((p) => ({ ...p, ...log.certFields }));
-                        if (log.invoiceId) setSelectedInvoiceId(log.invoiceId);
-                        setActiveTab('generate');
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                        dispatch(pushToast({ message: `Loaded ${log.docTitle} for ${log.studentName}.` }));
-                      }}
-                      className="hover:bg-emerald-50/50 cursor-pointer transition-colors"
-                    >
-                      <td className="py-2 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">{log.issuedAt}</td>
-                      <td className="py-2 px-3 font-semibold text-primary-700 whitespace-nowrap">{log.docTitle}</td>
-                      <td className="py-2 px-3 font-mono whitespace-nowrap">{log.certNo || '-'}</td>
-                      <td className="py-2 px-3 whitespace-nowrap">
-                        <span className="font-semibold text-slate-900">{log.studentName}</span>{' '}
-                        <span className="font-mono text-[11px] text-slate-400">({log.admissionNo})</span>
-                      </td>
-                      <td className="py-2 px-3 whitespace-nowrap">{log.className}{log.section ? ` - Sec ${log.section}` : ''}</td>
-                      <td className="py-2 px-3 whitespace-nowrap">{log.issuedBy} <span className="text-[11px] text-slate-400">({log.issuedByRole})</span></td>
-                      <td className="py-2 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDocType(log.docType || 'idcard');
-                              if (log.studentId) setStudentId(log.studentId);
-                              if (log.certFields) setCertFields((p) => ({ ...p, ...log.certFields }));
-                              if (log.invoiceId) setSelectedInvoiceId(log.invoiceId);
-                              setActiveTab('generate');
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            title="View Document"
-                            className="p-1.5 text-primary-700 hover:bg-primary-50 rounded"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          {canEditStudent && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try { const res = await deleteDocumentLog(log.id).unwrap(); dispatch(pushToast({ message: res.message || 'Record moved to archive.' })); } catch (err) { dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Delete failed.' })); }
-                              }}
-                              title="Delete Record (Archives for Restore)"
-                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {(docLogRes?.data || []).length === 0 && (
-                    <tr><td colSpan={7} className="py-8 text-center text-slate-400">No documents saved or printed yet. Click &quot;Save to Record&quot; or &quot;Print / Save PDF&quot; above.</td></tr>
-                  )}
-                </tbody>
-              </table>
+            <div className="divide-y divide-slate-100 text-xs">
+              {(docLogRes?.data || []).map((log) => (
+                <div
+                  key={log.id}
+                  onClick={() => {
+                    setDocType(log.docType || 'idcard');
+                    if (log.studentId) { setStudentId(log.studentId); setPreviewOpen(true); }
+                    if (log.certFields) setCertFields((p) => ({ ...p, ...log.certFields }));
+                    if (log.invoiceId) setSelectedInvoiceId(log.invoiceId);
+                  }}
+                  className="px-4 py-3 hover:bg-slate-50 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-slate-900 truncate">
+                        {log.studentName} <span className="font-mono font-normal text-slate-400">({log.admissionNo})</span>
+                      </div>
+                      <div className="text-primary-700 font-semibold mt-0.5">{log.docTitle}</div>
+                      <div className="text-slate-400 text-[11px] mt-0.5">{log.issuedAt} · {log.className}{log.section ? ` Sec ${log.section}` : ''}</div>
+                      {log.certNo && <div className="font-mono text-[11px] text-slate-500 mt-0.5">Ref: {log.certNo}</div>}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      {canEditStudent && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try { const res = await deleteDocumentLog(log.id).unwrap(); dispatch(pushToast({ message: res.message || 'Record moved to archive.' })); }
+                            catch (err) { dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Delete failed.' })); }
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {(docLogRes?.data || []).length === 0 && (
+                <div className="py-10 text-center text-slate-400">No documents printed yet. Print a document to see it here.</div>
+              )}
             </div>
           </div>
           )}
