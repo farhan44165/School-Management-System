@@ -44,21 +44,21 @@ async function main() {
     assert.ok(typeof info.data.data.schoolName === 'string' && info.data.data.schoolName.trim().length > 0);
   });
 
-  await check('Login works for ADMIN (admin@ghsgujrat.edu.pk), Principal, Office Staff & Teacher', async () => {
-    const a = await call('POST', '/auth/login', { email: 'admin@ghsgujrat.edu.pk', password: 'Admin@123' });
+  await check('Login works for ADMIN (admin@school.edu.pk), Principal, Office Staff & Teacher', async () => {
+    const a = await call('POST', '/auth/login', { email: 'admin@school.edu.pk', password: 'Admin@123' });
     assert.equal(a.status, 200);
     assert.equal(a.data.user.name.toLowerCase(), 'admin');
     adminTok = a.data.token;
 
-    const p = await call('POST', '/auth/login', { email: 'principal@ghsgujrat.edu.pk', password: 'Principal@123' });
+    const p = await call('POST', '/auth/login', { email: 'principal@school.edu.pk', password: 'Principal@123' });
     assert.equal(p.status, 200);
     principalTok = p.data.token;
 
-    const o = await call('POST', '/auth/login', { email: 'office@ghsgujrat.edu.pk', password: 'Office@123' });
+    const o = await call('POST', '/auth/login', { email: 'office@school.edu.pk', password: 'Office@123' });
     assert.equal(o.status, 200);
     staffTok = o.data.token;
 
-    const t = await call('POST', '/auth/login', { email: 'tariq.raja@ghsgujrat.edu.pk', password: 'Teacher@123' });
+    const t = await call('POST', '/auth/login', { email: 'tariq.raja@school.edu.pk', password: 'Teacher@123' });
     assert.equal(t.status, 200);
     assert.equal(t.data.user.role, 'Teacher');
     teacherTok = t.data.token;
@@ -824,13 +824,13 @@ async function main() {
 
     // Many successful logins from the same IP must never trigger the lockout
     for (let i = 0; i < 25; i++) {
-      const ok = await call('POST', '/auth/login', { email: 'admin@ghsgujrat.edu.pk', password: 'Admin@123' });
+      const ok = await call('POST', '/auth/login', { email: 'admin@school.edu.pk', password: 'Admin@123' });
       assert.equal(ok.status, 200);
     }
     // Repeated wrong passwords are throttled with 429 after 20 failures
     let throttled = false;
     for (let i = 0; i < 25; i++) {
-      const bad = await call('POST', '/auth/login', { email: 'admin@ghsgujrat.edu.pk', password: 'wrong-password' });
+      const bad = await call('POST', '/auth/login', { email: 'admin@school.edu.pk', password: 'wrong-password' });
       if (bad.status === 429) { throttled = true; break; }
       assert.equal(bad.status, 401);
     }
@@ -998,7 +998,7 @@ async function main() {
   });
 
   await check('Validation guards: duplicate user email on update, invalid student CNIC/classId on update, invalid refund method', async () => {
-    const dupUsr = await call('PUT', '/users/usr_office', { email: 'admin@ghsgujrat.edu.pk' }, adminTok);
+    const dupUsr = await call('PUT', '/users/usr_office', { email: 'admin@school.edu.pk' }, adminTok);
     assert.equal(dupUsr.status, 409);
 
     const existingStdId = jsonDb.read().students[0]?.id || 'std_1';
