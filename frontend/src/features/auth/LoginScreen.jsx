@@ -38,11 +38,11 @@ export default function LoginScreen() {
 
         {/* Logo + School Name */}
         <div className="text-center mb-7">
-          <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-md overflow-hidden border border-slate-100">
+          <div className="w-16 h-16 flex items-center justify-center mx-auto mb-3">
             <img
               src={school?.logoUrl || '/app-icon.png'}
               alt={school?.schoolName || 'Logo'}
-              className="w-full h-full object-cover bg-white"
+              className="w-full h-full object-contain"
             />
           </div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight">{school?.schoolName || 'My School'}</h1>
