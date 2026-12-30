@@ -7,6 +7,7 @@ import * as ctrl from './academics.controller.js';
 const router = express.Router();
 router.get('/sessions', authenticate, authorize(...ALL_USER_ROLES), ctrl.listSessions);
 router.post('/sessions', authenticate, authorize(USER_ROLES.ADMIN, USER_ROLES.PRINCIPAL), ctrl.createSession);
+router.put('/sessions/:id', authenticate, authorize(USER_ROLES.ADMIN, USER_ROLES.PRINCIPAL), ctrl.updateSession);
 router.patch('/sessions/:id/activate', authenticate, authorize(USER_ROLES.ADMIN, USER_ROLES.PRINCIPAL), ctrl.activateSession);
 
 router.get('/classes', authenticate, authorize(...ALL_USER_ROLES), ctrl.listClasses);

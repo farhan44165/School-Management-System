@@ -52,6 +52,61 @@ export async function activateSession(req, res, next) {
   }
 }
 
+const VALID_SESSION_STATUSES = ['Active', 'Completed', 'Upcoming'];
+
+export async function updateSession(req, res, next) {
+  try {
+    const { name, startDate, endDate, status } = req.body || {};
+    const updated = await db.commit((draft) => {
+      const found = draft.academicSessions.find((s) => s.id === req.params.id);
+      if (!found) throw Object.assign(new Error('Session not found.'), { statusCode: 404 });
+
+      const nextName = name !== undefined ? String(name).trim() : found.name;
+      const nextStart = startDate !== undefined ? String(startDate).trim() : found.startDate;
+      const nextEnd = endDate !== undefined ? String(endDate).trim() : found.endDate;
+      const nextStatus = status !== undefined ? String(status).trim() : found.status;
+
+      if (!hasText(nextName) || !hasText(nextStart) || !hasText(nextEnd)) {
+        throw Object.assign(new Error('Session name, start date, and end date are required.'), { statusCode: 400 });
+      }
+      if (nextEnd <= nextStart) {
+        throw Object.assign(new Error('Session end date must be after its start date.'), { statusCode: 400 });
+      }
+      if (!VALID_SESSION_STATUSES.includes(nextStatus)) {
+        throw Object.assign(new Error(`Invalid session status. Must be one of: ${VALID_SESSION_STATUSES.join(', ')}.`), { statusCode: 400 });
+      }
+      if (draft.academicSessions.some((s) => s.id !== found.id && s.name.trim().toLowerCase() === nextName.toLowerCase())) {
+        throw Object.assign(new Error(`Session "${nextName}" already exists.`), { statusCode: 409 });
+      }
+
+      if (nextStatus === 'Active') {
+        draft.academicSessions.forEach((s) => {
+          if (s.id !== found.id && s.status === 'Active') s.status = 'Completed';
+        });
+        draft.settings.activeSessionId = found.id;
+      } else if (draft.settings.activeSessionId === found.id) {
+        draft.settings.activeSessionId = null;
+      }
+
+      found.name = nextName;
+      found.startDate = nextStart;
+      found.endDate = nextEnd;
+      found.status = nextStatus;
+
+      db.appendAudit(draft, {
+        user: req.user,
+        action: 'SESSION_UPDATED',
+        module: 'Academics',
+        details: `Updated academic session ${found.name} (status: ${found.status}).`,
+      });
+      return found;
+    });
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export function listClasses(req, res) {
   const state = db.read();
   const stfMap = Object.fromEntries((state.staff || []).map((s) => [s.id, s.name]));
