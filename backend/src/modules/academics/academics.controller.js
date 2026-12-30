@@ -360,6 +360,12 @@ export async function promoteStudents(req, res, next) {
 
     const srcSession = dbRead.academicSessions.find((x) => x.id === (sourceSessionId || dbRead.settings.activeSessionId));
     const tgtSession = dbRead.academicSessions.find((x) => x.id === targetSessionId);
+    if (!alumniMode && srcSession && tgtSession && tgtSession.startDate && srcSession.startDate && tgtSession.startDate < srcSession.startDate) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot promote students backward from ${srcSession.name} to an earlier session (${tgtSession.name}).`,
+      });
+    }
     const srcCls = dbRead.classes.find((c) => c.id === sourceClassId);
     const targetLabel = alumniMode ? 'Alumni / Passed Out' : `${cls.name} - Sec ${targetSection}${tgtSession ? ` (${tgtSession.name})` : ''}`;
 
