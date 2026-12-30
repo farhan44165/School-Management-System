@@ -73,8 +73,25 @@ window.addEventListener('offline', () => {
   store.dispatch(pushToast({ type: 'error', message: 'You are offline. Changes will be saved locally and synced when reconnected.' }));
 });
 
+// Sync browser tab title & iOS Home Screen app title with the school name from Settings.
+async function syncSchoolBranding() {
+  try {
+    const res = await fetch('/api/school-info', { cache: 'no-store' });
+    if (!res.ok) return;
+    const json = await res.json();
+    const schoolName = (json?.data?.schoolName || '').trim();
+    if (!schoolName) return;
+    document.title = schoolName;
+    const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (appleTitle) appleTitle.setAttribute('content', schoolName);
+  } catch {
+    /* keep default title offline */
+  }
+}
+
 // Defer first connectivity check until after initial paint so it doesn't compete with startup rendering
 window.addEventListener('load', () => {
+  syncSchoolBranding();
   if ('requestIdleCallback' in window) {
     window.requestIdleCallback(() => checkConnection(), { timeout: 2000 });
   } else {

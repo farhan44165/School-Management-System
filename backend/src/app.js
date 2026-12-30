@@ -138,6 +138,41 @@ app.get('/api/school-info', (req, res) => {
   res.json({ success: true, data: { schoolName, tagline, city, province, address, phone, registrationNo, logoUrl: logoUrl || '' } });
 });
 
+function sendDynamicManifest(req, res) {
+  const { schoolName, tagline } = db.read().settings || {};
+  const name = (schoolName || '').trim() || 'My School';
+  const manifest = {
+    name,
+    short_name: name,
+    description: (tagline || '').trim() || 'Complete Pakistani School Management System with offline support and background sync.',
+    start_url: '/',
+    display: 'standalone',
+    background_color: '#F4F7FB',
+    theme_color: '#11999D',
+    orientation: 'any',
+    icons: [
+      {
+        src: '/icon-192.png',
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'any maskable',
+      },
+      {
+        src: '/icon-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any maskable',
+      },
+    ],
+  };
+  res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.json(manifest);
+}
+
+app.get('/api/manifest.webmanifest', sendDynamicManifest);
+app.get('/manifest.webmanifest', sendDynamicManifest);
+
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
