@@ -81,11 +81,12 @@ export default function Sidebar({ user, school, open, onClose, onLogout }) {
         {/* Logo / School header */}
         <div className="h-16 flex items-center justify-between px-4 border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-primary-600 flex items-center justify-center shrink-0 shadow-lg overflow-hidden ring-2 ring-primary-500/30">
-              {school?.logoUrl
-                ? <img src={school.logoUrl} alt={school?.schoolName ? `${school.schoolName} logo` : 'School logo'} className="w-full h-full object-cover" />
-                : <GraduationCap className="w-5 h-5 text-white" />
-              }
+            <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center shrink-0 shadow-lg overflow-hidden ring-2 ring-primary-500/30">
+              <img
+                src={school?.logoUrl || '/app-icon.png'}
+                alt={school?.schoolName ? `${school.schoolName} logo` : 'School logo'}
+                className="w-full h-full object-cover"
+              />
             </div>
             <div className="min-w-0">
               <div className="text-sm font-bold text-white truncate leading-tight">

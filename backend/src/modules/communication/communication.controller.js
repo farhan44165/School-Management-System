@@ -86,3 +86,67 @@ export async function deleteMessage(req, res, next) {
     next(err);
   }
 }
+
+export async function bulkDeleteMessages(req, res, next) {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? [...new Set(req.body.ids.filter(Boolean))] : [];
+    if (ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'Select at least one message to delete.' });
+    }
+    const idSet = new Set(ids);
+    const isAdminOrPrincipal = req.user.role === USER_ROLES.ADMIN || req.user.role === USER_ROLES.PRINCIPAL;
+    const deletedCount = await db.commit((draft) => {
+      const before = (draft.messages || []).length;
+      draft.messages = (draft.messages || []).filter((m) => {
+        if (!idSet.has(m.id)) return true;
+        const canDelete = m.senderId === req.user.id || isAdminOrPrincipal;
+        return !canDelete;
+      });
+      const removed = before - draft.messages.length;
+      if (removed > 0) {
+        db.appendAudit(draft, {
+          user: req.user,
+          action: 'MESSAGES_BULK_DELETED',
+          module: 'Communication',
+          details: `${req.user.name} deleted ${removed} selected message(s).`,
+        });
+      }
+      return removed;
+    });
+    if (deletedCount === 0) {
+      return res.status(403).json({ success: false, message: 'No matching messages you have permission to delete.' });
+    }
+    res.json({ success: true, deletedCount, message: `Deleted ${deletedCount} message(s).` });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function clearMessages(req, res, next) {
+  try {
+    const isAdminOrPrincipal = req.user.role === USER_ROLES.ADMIN || req.user.role === USER_ROLES.PRINCIPAL;
+    if (!isAdminOrPrincipal) {
+      return res.status(403).json({ success: false, message: 'Only School Admin or Principal can clear messages.' });
+    }
+    const channel = String(req.body?.channel || 'all');
+    const deletedCount = await db.commit((draft) => {
+      const before = (draft.messages || []).length;
+      draft.messages = channel === 'all'
+        ? []
+        : (draft.messages || []).filter((m) => m.channel !== channel);
+      const removed = before - draft.messages.length;
+      if (removed > 0) {
+        db.appendAudit(draft, {
+          user: req.user,
+          action: 'MESSAGES_CLEARED',
+          module: 'Communication',
+          details: `${req.user.name} cleared ${removed} message(s) from ${channel === 'all' ? 'all channels' : channel}.`,
+        });
+      }
+      return removed;
+    });
+    res.json({ success: true, deletedCount, message: `Cleared ${deletedCount} message(s).` });
+  } catch (err) {
+    next(err);
+  }
+}

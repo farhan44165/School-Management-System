@@ -1,6 +1,6 @@
-const APP_CACHE = 'myschool-app-v5';
-const API_CACHE = 'myschool-api-v5';
-const SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon.svg'];
+const APP_CACHE = 'myschool-app-v6';
+const API_CACHE = 'myschool-api-v6';
+const SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/favicon-32.png', '/app-icon.png', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

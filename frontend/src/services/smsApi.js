@@ -183,6 +183,8 @@ export const smsApi = createApi({
     getMessages: b.query({ query: (params = {}) => ({ url: '/communication', params }), providesTags: ['Communication'] }),
     sendMessage: b.mutation({ query: (body) => ({ url: '/communication', method: 'POST', body }), invalidatesTags: ['Communication', 'Dashboard', 'Records'] }),
     deleteMessage: b.mutation({ query: (id) => ({ url: `/communication/${id}`, method: 'DELETE' }), invalidatesTags: ['Communication'] }),
+    bulkDeleteMessages: b.mutation({ query: (ids) => ({ url: '/communication/bulk-delete', method: 'POST', body: { ids } }), invalidatesTags: ['Communication', 'Dashboard', 'Records'] }),
+    clearMessages: b.mutation({ query: (channel = 'all') => ({ url: '/communication/clear', method: 'POST', body: { channel } }), invalidatesTags: ['Communication', 'Dashboard', 'Records'] }),
 
     getSettings: b.query({ query: () => '/settings', providesTags: ['Settings'] }),
     updateSettings: b.mutation({ query: (body) => ({ url: '/settings', method: 'PUT', body }), invalidatesTags: ['Settings', 'Dashboard'] }),
@@ -239,6 +241,6 @@ export const {
   useDeleteDocumentLogMutation, useClearDocumentLogsMutation, useRestoreDocumentLogMutation, usePermanentDeleteDocumentLogMutation, useGetResultCardsQuery, useSaveResultCardMutation, useDeleteResultCardMutation, useRestoreResultCardMutation, usePermanentDeleteResultCardMutation,
   useGetUsersQuery, useCreateUserMutation, useUpdateUserMutation, useToggleUserStatusMutation, useResetUserPasswordMutation, useDeleteUserMutation,
   useGetComplaintRecipientsQuery, useGetComplaintsQuery, useCreateComplaintMutation, useUpdateComplaintMutation, useDeleteComplaintMutation, useReplyComplaintMutation, useUpdateComplaintStatusMutation,
-  useGetMessagesQuery, useSendMessageMutation, useDeleteMessageMutation,
+  useGetMessagesQuery, useSendMessageMutation, useDeleteMessageMutation, useBulkDeleteMessagesMutation, useClearMessagesMutation,
   useGetSettingsQuery, useUpdateSettingsMutation, useUploadFileMutation, useUploadFilesMutation, useGetAuditLogsQuery, useGetBackupsQuery, useCreateBackupMutation, useRestoreBackupMutation, useResetDemoDataMutation, useClearAllDataMutation,
 } = smsApi;
