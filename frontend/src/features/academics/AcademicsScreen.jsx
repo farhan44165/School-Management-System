@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
-import { ArrowLeft, ArrowRight, Clock, Folder, MoreVertical, Plus, Search, UserPlus, Users, Wallet } from 'lucide-react';
+import {
+  ArrowLeft, ArrowRight, BookOpen, CalendarRange, ChevronDown, ChevronRight, Clock, Edit,
+  Folder, GraduationCap, MoreVertical, Plus, Search, UserCheck, UserPlus, Users, Wallet,
+} from 'lucide-react';
 import {
   useGetSessionsQuery, useCreateSessionMutation, useActivateSessionMutation,
   useGetClassesQuery, useCreateClassMutation, useEditClassMutation, useDeleteClassMutation, useAddSectionToClassMutation,
@@ -33,6 +36,7 @@ export default function AcademicsScreen() {
   const dispatch = useDispatch();
   const { user, isPrincipalOrAdmin, isTeacher } = useAuth();
   const [tab, setTab] = useState('classes');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Class drill-down state
   const [openClassId, setOpenClassId] = useState(null);
@@ -144,8 +148,87 @@ export default function AcademicsScreen() {
 
   return (
     <div>
-      <PageHeader title="Academic Management" subtitle="Click any class to open its sections, view students, manage sessions, subjects & promotions" />
-      <div className="inline-flex flex-wrap gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 mb-5">
+      {/* Compact mobile header */}
+      <div className="flex items-center justify-between gap-2 mb-3 no-print sm:hidden">
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-slate-900 truncate">Academic Management</h2>
+          <p className="text-[11px] text-slate-500 leading-tight">{classes.length} classes · {sessions.length} sessions</p>
+        </div>
+        {isPrincipalOrAdmin && tab === 'classes' && !openedClass && (
+          <button
+            type="button"
+            onClick={() => setClsModal(true)}
+            className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg shadow-sm cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" /> Class
+          </button>
+        )}
+      </div>
+
+      {/* Full header on sm+ */}
+      <div className="hidden sm:block">
+        <PageHeader title="Academic Management" subtitle="Click any class to open its sections, view students, manage sessions, subjects & promotions" />
+      </div>
+
+      {/* Mobile collapsible section switcher (saves vertical space) */}
+      <div className="sm:hidden mb-3">
+        {(() => {
+          const mobileTabs = [
+            { id: 'classes', label: 'Classes', fullLabel: 'Classes & Sections', icon: Folder },
+            { id: 'incharges', label: 'Incharges', fullLabel: 'Class Incharges', icon: UserCheck },
+            ...(isPrincipalOrAdmin ? [{ id: 'promotion', label: 'Promote', fullLabel: 'Promotion & Transition', icon: GraduationCap }] : []),
+            { id: 'sessions', label: 'Sessions', fullLabel: 'Academic Sessions', icon: CalendarRange },
+            { id: 'subjects', label: 'Subjects', fullLabel: 'Subjects', icon: BookOpen },
+            { id: 'recent', label: 'Recent', fullLabel: 'Recent Activity', icon: Clock },
+          ];
+          const current = mobileTabs.find((t) => t.id === tab) || mobileTabs[0];
+          const CurrentIcon = current.icon;
+          return (
+            <>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl shadow-sm text-xs font-semibold text-slate-800 cursor-pointer"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-6 h-6 rounded-lg bg-primary-600 text-white flex items-center justify-center shrink-0">
+                    <CurrentIcon className="w-3.5 h-3.5" />
+                  </span>
+                  <span className="truncate">{current.fullLabel}</span>
+                </span>
+                <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${mobileMenuOpen ? 'rotate-180 text-primary-600' : ''}`} />
+              </button>
+
+              {mobileMenuOpen && (
+                <div className="grid grid-cols-3 gap-1.5 mt-2 p-2 bg-white border border-slate-200 rounded-xl shadow-sm">
+                  {mobileTabs.map((t) => {
+                    const Icon = t.icon;
+                    const active = tab === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => { setTab(t.id); setMobileMenuOpen(false); }}
+                        className={`px-2 py-2 rounded-lg text-[11px] font-semibold transition-all inline-flex flex-col items-center justify-center gap-1 border cursor-pointer ${
+                          active
+                            ? 'bg-primary-600 text-white border-primary-600 shadow-sm'
+                            : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span className="truncate">{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          );
+        })()}
+      </div>
+
+      {/* Desktop pill tab bar (≥ sm) */}
+      <div className="hidden sm:inline-flex flex-wrap gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 mb-5">
         {[
           { id: 'classes', label: 'Classes & Sections' },
           { id: 'incharges', label: 'Class Incharges' },
@@ -156,7 +239,11 @@ export default function AcademicsScreen() {
         ].map((t) => {
           const Icon = t.icon;
           return (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${tab === t.id ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${tab === t.id ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            >
               {Icon && <Icon className="w-3.5 h-3.5" />}
               {t.label}
             </button>
@@ -169,95 +256,228 @@ export default function AcademicsScreen() {
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Recently Added Classes</h3>
             {loadingClasses ? <CardsSkeleton count={4} /> : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {[...classes].slice(-4).reverse().map((c, idx) => {
-                  const theme = CARD_THEMES[idx % CARD_THEMES.length];
-                  const count = c.studentCount ?? 0;
-                  return (
-                    <div
-                      key={c.id}
-                      onClick={() => { handleOpenClass(c); setTab('classes'); }}
-                      className="relative bg-white border border-slate-200/90 hover:border-slate-300 hover:shadow-lg rounded-2xl shadow-sm overflow-hidden transition-all duration-200 flex flex-col justify-between group cursor-pointer"
-                    >
-                      <div className={`h-1.5 w-full ${theme.bar}`} />
-                      <div className={`absolute top-1.5 right-0 w-24 h-24 rounded-bl-full ${theme.blob} pointer-events-none`} />
-                      <div className="p-4 relative z-10 space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className={`w-10 h-10 rounded-xl ${theme.iconBg} text-white flex items-center justify-center shadow-sm`}>
-                            <Folder className="w-5 h-5" />
-                          </div>
-                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${theme.pill}`}>
-                            {count} {count === 1 ? 'Student' : 'Students'}
-                          </span>
+              <>
+                {/* Mobile compact rows (< sm) — matches Classes tab */}
+                <div className="sm:hidden space-y-2.5">
+                  {[...classes].slice(-4).reverse().map((c, idx) => {
+                    const theme = CARD_THEMES[idx % CARD_THEMES.length];
+                    const count = c.studentCount ?? 0;
+                    const secs = c.sections || ['A'];
+                    return (
+                      <div
+                        key={c.id}
+                        onClick={() => { handleOpenClass(c); setTab('classes'); }}
+                        className="relative bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden flex items-center gap-3 p-3 pl-4 active:scale-[0.99] transition-transform cursor-pointer"
+                      >
+                        <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${theme.bar}`} />
+                        <div className={`w-10 h-10 rounded-xl ${theme.iconBg} text-white flex items-center justify-center shrink-0 shadow-sm`}>
+                          <Folder className="w-5 h-5" />
                         </div>
-                        <h3 className="text-base font-bold text-slate-900">{c.name}</h3>
-                        <div className="flex flex-wrap gap-1.5">
-                          {(c.sections || ['A']).map((sec) => (
-                            <span key={sec} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-700 font-semibold text-[11px]">
-                              <Users className={`w-3 h-3 ${theme.secIcon}`} /> Sec {sec}: {c.sectionCounts?.[sec] ?? 0}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-bold text-slate-900 truncate">{c.name}</h3>
+                            <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${theme.pill}`}>
+                              {count} {count === 1 ? 'Student' : 'Students'}
                             </span>
-                          ))}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            {secs.map((sec) => (
+                              <span key={sec} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 font-semibold text-[10px]">
+                                <Users className={`w-2.5 h-2.5 ${theme.secIcon}`} />
+                                {sec}: {c.sectionCounts?.[sec] ?? 0}
+                              </span>
+                            ))}
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 ml-auto">
+                              <Wallet className="w-2.5 h-2.5 text-slate-400" />
+                              {formatPKR(c.monthlyFee || 0)}/mo
+                            </span>
+                          </div>
                         </div>
-                        <div className="text-[11px] text-slate-500 flex items-center gap-1">
-                          <Wallet className="w-3 h-3" /> Tuition: {formatPKR(c.monthlyFee || 0)}/mo
+                        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                      </div>
+                    );
+                  })}
+                  {classes.length === 0 && (
+                    <div className="py-10 text-center text-slate-400 text-xs">No classes added yet.</div>
+                  )}
+                </div>
+
+                {/* Desktop rich cards (≥ sm) */}
+                <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                  {[...classes].slice(-4).reverse().map((c, idx) => {
+                    const theme = CARD_THEMES[idx % CARD_THEMES.length];
+                    const count = c.studentCount ?? 0;
+                    return (
+                      <div
+                        key={c.id}
+                        onClick={() => { handleOpenClass(c); setTab('classes'); }}
+                        className="relative bg-white border border-slate-200/90 hover:border-slate-300 hover:shadow-lg rounded-2xl shadow-sm overflow-hidden transition-all duration-200 flex flex-col justify-between group cursor-pointer"
+                      >
+                        <div className={`h-1.5 w-full ${theme.bar}`} />
+                        <div className={`absolute top-1.5 right-0 w-24 h-24 rounded-bl-full ${theme.blob} pointer-events-none`} />
+                        <div className="p-4 relative z-10 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className={`w-10 h-10 rounded-xl ${theme.iconBg} text-white flex items-center justify-center shadow-sm`}>
+                              <Folder className="w-5 h-5" />
+                            </div>
+                            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${theme.pill}`}>
+                              {count} {count === 1 ? 'Student' : 'Students'}
+                            </span>
+                          </div>
+                          <h3 className="text-base font-bold text-slate-900">{c.name}</h3>
+                          <div className="flex flex-wrap gap-1.5">
+                            {(c.sections || ['A']).map((sec) => (
+                              <span key={sec} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-700 font-semibold text-[11px]">
+                                <Users className={`w-3 h-3 ${theme.secIcon}`} /> Sec {sec}: {c.sectionCounts?.[sec] ?? 0}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="text-[11px] text-slate-500 flex items-center gap-1">
+                            <Wallet className="w-3 h-3" /> Tuition: {formatPKR(c.monthlyFee || 0)}/mo
+                          </div>
+                        </div>
+                        <div className={`px-4 py-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold ${theme.secIcon}`}>
+                          <span>Open Class</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
                         </div>
                       </div>
-                      <div className={`px-4 py-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold ${theme.secIcon}`}>
-                        <span>Open Class</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </div>
-                    </div>
-                  );
-                })}
-                {classes.length === 0 && (
-                  <div className="col-span-4 py-10 text-center text-slate-400 text-xs">No classes added yet.</div>
-                )}
-              </div>
+                    );
+                  })}
+                  {classes.length === 0 && (
+                    <div className="col-span-4 py-10 text-center text-slate-400 text-xs">No classes added yet.</div>
+                  )}
+                </div>
+              </>
             )}
           </div>
 
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Recent Academic Sessions</h3>
-            <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto thin-scroll">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
-                    <th className="py-3 px-4 text-left">Session</th>
-                    <th className="py-3 px-4 text-left">Start</th>
-                    <th className="py-3 px-4 text-left">End</th>
-                    <th className="py-3 px-4 text-left">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sessions.slice(-3).reverse().map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-50/60">
-                      <td className="py-3 px-4 font-semibold text-slate-800">{s.name}</td>
-                      <td className="py-3 px-4 text-slate-600">{formatPKDate(s.startDate)}</td>
-                      <td className="py-3 px-4 text-slate-600">{formatPKDate(s.endDate)}</td>
-                      <td className="py-3 px-4"><Badge label={s.status} /></td>
+            <div className="bg-white border border-slate-200 rounded-2xl sm:rounded-xl shadow-sm overflow-hidden">
+              {/* Mobile clean divided rows (< sm) */}
+              <div className="sm:hidden divide-y divide-slate-100">
+                {sessions.slice(-3).reverse().map((s) => {
+                  const isActive = s.status === 'Active';
+                  return (
+                    <div key={s.id} className="p-3 flex items-center gap-3">
+                      <div className={`w-9 h-9 rounded-xl shrink-0 flex items-center justify-center border ${
+                        isActive ? 'bg-primary-50 border-primary-200 text-primary-700' : 'bg-slate-50 border-slate-200 text-slate-500'
+                      }`}>
+                        <CalendarRange className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-bold text-slate-900 text-[13px] whitespace-nowrap">{s.name}</div>
+                        <div className="text-[11px] text-slate-500 font-mono whitespace-nowrap mt-0.5">
+                          {formatPKDate(s.startDate)} → {formatPKDate(s.endDate)}
+                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        <Badge label={s.status} />
+                      </div>
+                    </div>
+                  );
+                })}
+                {sessions.length === 0 && (
+                  <div className="py-6 text-center text-slate-400 text-xs">No sessions yet.</div>
+                )}
+              </div>
+
+              {/* Desktop table (≥ sm) */}
+              <div className="hidden sm:block overflow-x-auto thin-scroll">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase whitespace-nowrap">
+                      <th className="py-3 px-4 text-left">Session</th>
+                      <th className="py-3 px-4 text-left">Start</th>
+                      <th className="py-3 px-4 text-left">End</th>
+                      <th className="py-3 px-4 text-left">Status</th>
                     </tr>
-                  ))}
-                  {sessions.length === 0 && (
-                    <tr><td colSpan={4} className="py-6 text-center text-slate-400">No sessions yet.</td></tr>
-                  )}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {sessions.slice(-3).reverse().map((s) => (
+                      <tr key={s.id} className="hover:bg-slate-50/60 whitespace-nowrap">
+                        <td className="py-3 px-4 font-semibold text-slate-800">{s.name}</td>
+                        <td className="py-3 px-4 text-slate-600">{formatPKDate(s.startDate)}</td>
+                        <td className="py-3 px-4 text-slate-600">{formatPKDate(s.endDate)}</td>
+                        <td className="py-3 px-4"><Badge label={s.status} /></td>
+                      </tr>
+                    ))}
+                    {sessions.length === 0 && (
+                      <tr><td colSpan={4} className="py-6 text-center text-slate-400">No sessions yet.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
       )}
 
       {tab === 'classes' && !openedClass && (loadingClasses ? <CardsSkeleton count={8} /> : (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-500">Click on any class card below to open its sections and view/add students.</p>
+        <div className="space-y-3 sm:space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[11px] sm:text-xs text-slate-500">Tap any class card to open its sections and view/add students.</p>
             {isPrincipalOrAdmin && (
-              <button onClick={() => setClsModal(true)} className="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1">
+              <button
+                onClick={() => setClsModal(true)}
+                className="hidden sm:inline-flex whitespace-nowrap shrink-0 px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg items-center gap-1 cursor-pointer"
+              >
                 <Plus className="w-4 h-4" /> Add Class
               </button>
             )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {/* ── Mobile compact colorful class rows (< sm) ─────────────────── */}
+          <div className="sm:hidden space-y-2.5">
+            {classes.map((c, idx) => {
+              const theme = CARD_THEMES[idx % CARD_THEMES.length];
+              const count = c.studentCount ?? 0;
+              const secs = c.sections || ['A'];
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => handleOpenClass(c)}
+                  className="relative bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden flex items-center gap-3 p-3 pl-4 active:scale-[0.99] transition-transform cursor-pointer"
+                >
+                  {/* Colored left accent stripe */}
+                  <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${theme.bar}`} />
+
+                  {/* Colored Folder Icon */}
+                  <div className={`w-10 h-10 rounded-xl ${theme.iconBg} text-white flex items-center justify-center shrink-0 shadow-sm`}>
+                    <Folder className="w-5 h-5" />
+                  </div>
+
+                  {/* Center Info */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-slate-900 truncate">{c.name}</h3>
+                      <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${theme.pill}`}>
+                        {count} {count === 1 ? 'Student' : 'Students'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                      {secs.map((sec) => (
+                        <span key={sec} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-50 border border-slate-200/80 text-slate-600 font-semibold text-[10px]">
+                          <Users className={`w-2.5 h-2.5 ${theme.secIcon}`} />
+                          {sec}: {c.sectionCounts?.[sec] ?? 0}
+                        </span>
+                      ))}
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 ml-auto">
+                        <Wallet className="w-2.5 h-2.5 text-slate-400" />
+                        {formatPKR(c.monthlyFee)}/mo
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Tap arrow */}
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </div>
+              );
+            })}
+          </div>
+
+          {/* ── Desktop rich class cards (≥ sm) ───────────────────────────── */}
+          <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {classes.map((c, idx) => {
               const theme = CARD_THEMES[idx % CARD_THEMES.length];
               const count = c.studentCount ?? 0;
@@ -819,48 +1039,245 @@ export default function AcademicsScreen() {
         </div>
       )}
 
-      {tab === 'sessions' && (
-        <div className="bg-white border rounded-xl p-5 shadow-sm text-xs space-y-4">
-          {isPrincipalOrAdmin && <div className="flex justify-end"><button onClick={() => setSessModal(true)} className="px-3.5 py-2 bg-primary-600 text-white font-semibold rounded-lg">+ New Session</button></div>}
-          <div className="overflow-x-auto thin-scroll">
-          <table className="w-full text-left">
-            <thead><tr className="bg-slate-50 text-slate-500 text-[11px] uppercase"><th className="py-2 px-3">Session</th><th className="py-2 px-3">Start</th><th className="py-2 px-3">End</th><th className="py-2 px-3">Status</th><th className="py-2 px-3 text-right">Action</th></tr></thead>
-            <tbody className="divide-y">
-              {(sessRes?.data || []).map((s) => (
-                <tr key={s.id}>
-                  <td className="py-2 px-3 font-semibold">{s.name}</td>
-                  <td className="py-2 px-3">{formatPKDate(s.startDate)}</td>
-                  <td className="py-2 px-3">{formatPKDate(s.endDate)}</td>
-                  <td className="py-2 px-3"><Badge label={s.status} /></td>
-                  <td className="py-2 px-3 text-right">
-                    {isPrincipalOrAdmin && s.status !== 'Active' && <button onClick={async () => { try { await activateSession(s.id).unwrap(); dispatch(pushToast({ message: `${s.name} activated.` })); } catch (err) { dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Activation failed.' })); } }} className="text-primary-700 hover:underline">Set Active</button>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        </div>
-      )}
+      {tab === 'sessions' && (() => {
+        const list = sessRes?.data || [];
+        const handleActivate = async (s) => {
+          try {
+            await activateSession(s.id).unwrap();
+            dispatch(pushToast({ message: `${s.name} activated.` }));
+          } catch (err) {
+            dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Activation failed.' }));
+          }
+        };
 
-      {tab === 'subjects' && (
-        <div className="bg-white border rounded-xl p-5 shadow-sm text-xs space-y-4">
-          {isPrincipalOrAdmin && <div className="flex justify-end"><button onClick={() => setSubModal(true)} className="px-3.5 py-2 bg-primary-600 text-white font-semibold rounded-lg">+ Add Subject</button></div>}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {(subRes?.data || []).map((sub) => (
-              <div key={sub.id} className="p-3 border rounded-lg flex justify-between items-center gap-2 hover:border-primary-300">
-                <div><div className="font-semibold text-slate-900">{sub.name}</div><div className="text-[11px] text-slate-400">{sub.type}</div></div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono bg-slate-100 px-2 py-0.5 rounded">{sub.code}</span>
-                  {isPrincipalOrAdmin && (
-                    <button onClick={() => setEditSub({ ...sub })} className="text-primary-700 hover:underline font-semibold text-[11px]">Edit</button>
-                  )}
-                </div>
+        return (
+          <div className="space-y-3 sm:space-y-4 text-xs">
+            {/* Header row */}
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Academic Sessions <span className="text-slate-400 font-semibold">({list.length})</span>
+              </h3>
+              {isPrincipalOrAdmin && (
+                <button
+                  onClick={() => setSessModal(true)}
+                  className="shrink-0 whitespace-nowrap px-3 sm:px-3.5 py-1.5 sm:py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg inline-flex items-center gap-1 shadow-sm cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> New Session
+                </button>
+              )}
+            </div>
+
+            {/* Mobile clean cards (< sm) */}
+            <div className="sm:hidden bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden divide-y divide-slate-100">
+              {list.map((s) => {
+                const isActive = s.status === 'Active';
+                return (
+                  <div key={s.id} className={`relative p-3.5 pl-4 flex items-center gap-3 ${isActive ? 'bg-primary-50/25' : ''}`}>
+                    <div className={`absolute left-0 top-0 bottom-0 w-1 ${isActive ? 'bg-primary-500' : 'bg-slate-200'}`} />
+                    <div className={`w-10 h-10 rounded-xl border shrink-0 flex items-center justify-center ${
+                      isActive
+                        ? 'bg-primary-600 border-primary-600 text-white shadow-sm'
+                        : 'bg-slate-100 border-slate-200 text-slate-500'
+                    }`}>
+                      <CalendarRange className="w-4 h-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold text-slate-900 text-[13px] whitespace-nowrap">{s.name}</div>
+                      <div className="text-[11px] text-slate-500 font-mono whitespace-nowrap mt-0.5">
+                        {formatPKDate(s.startDate)} → {formatPKDate(s.endDate)}
+                      </div>
+                    </div>
+                    <div className="shrink-0 flex flex-col items-end gap-1.5">
+                      <Badge label={s.status} />
+                      {isPrincipalOrAdmin && !isActive && (
+                        <button
+                          type="button"
+                          onClick={() => handleActivate(s)}
+                          className="whitespace-nowrap px-2.5 py-1 rounded-md bg-primary-600 hover:bg-primary-700 text-white font-semibold text-[10px] shadow-sm transition-colors cursor-pointer"
+                        >
+                          Set Active
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {list.length === 0 && (
+                <div className="py-10 text-center text-slate-400">No academic sessions yet.</div>
+              )}
+            </div>
+
+            {/* Desktop table (≥ sm) */}
+            <div className="hidden sm:block bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+              <div className="overflow-x-auto thin-scroll">
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 text-[11px] font-semibold uppercase whitespace-nowrap">
+                      <th className="py-3 px-4">Session</th>
+                      <th className="py-3 px-4">Start Date</th>
+                      <th className="py-3 px-4">End Date</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {list.map((s) => {
+                      const isActive = s.status === 'Active';
+                      return (
+                        <tr key={s.id} className="hover:bg-slate-50/70 transition-colors whitespace-nowrap">
+                          <td className="py-3 px-4 font-bold text-slate-900">{s.name}</td>
+                          <td className="py-3 px-4 font-mono text-slate-600">{formatPKDate(s.startDate)}</td>
+                          <td className="py-3 px-4 font-mono text-slate-600">{formatPKDate(s.endDate)}</td>
+                          <td className="py-3 px-4"><Badge label={s.status} /></td>
+                          <td className="py-3 px-4 text-right">
+                            {isPrincipalOrAdmin && !isActive ? (
+                              <button
+                                onClick={() => handleActivate(s)}
+                                className="px-3 py-1 rounded-lg bg-primary-50 hover:bg-primary-100 border border-primary-200 text-primary-700 font-semibold text-[11px] transition-colors cursor-pointer"
+                              >
+                                Set Active
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {list.length === 0 && (
+                      <tr><td colSpan={5} className="py-8 text-center text-slate-400">No academic sessions yet.</td></tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
-            ))}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
+
+      {tab === 'subjects' && (() => {
+        const subjects = subRes?.data || [];
+        const getSubjectTheme = (type) => {
+          const t = String(type || '').toLowerCase();
+          if (t.includes('science')) {
+            return {
+              bar: 'bg-sky-500',
+              chip: 'bg-sky-50 text-sky-700 border-sky-200',
+              pill: 'bg-sky-50 text-sky-700 border-sky-200/80',
+            };
+          }
+          if (t.includes('elective') || t.includes('optional')) {
+            return {
+              bar: 'bg-amber-500',
+              chip: 'bg-amber-50 text-amber-700 border-amber-200',
+              pill: 'bg-amber-50 text-amber-700 border-amber-200/80',
+            };
+          }
+          if (t.includes('compulsory')) {
+            return {
+              bar: 'bg-primary-500',
+              chip: 'bg-primary-50 text-primary-700 border-primary-200',
+              pill: 'bg-primary-50 text-primary-700 border-primary-200/80',
+            };
+          }
+          return {
+            bar: 'bg-violet-500',
+            chip: 'bg-violet-50 text-violet-700 border-violet-200',
+            pill: 'bg-violet-50 text-violet-700 border-violet-200/80',
+          };
+        };
+
+        return (
+          <div className="space-y-3 sm:space-y-4 text-xs">
+            {/* Header row */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Curriculum Subjects <span className="text-slate-400 font-semibold">({subjects.length})</span>
+                </h3>
+              </div>
+              {isPrincipalOrAdmin && (
+                <button
+                  onClick={() => setSubModal(true)}
+                  className="shrink-0 whitespace-nowrap px-3 sm:px-3.5 py-1.5 sm:py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg inline-flex items-center gap-1 shadow-sm cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Add Subject
+                </button>
+              )}
+            </div>
+
+            {/* Mobile clean divided list (< sm) */}
+            <div className="sm:hidden bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden divide-y divide-slate-100">
+              {subjects.map((sub) => {
+                const st = getSubjectTheme(sub.type);
+                return (
+                  <div key={sub.id} className="p-3 flex items-center gap-3">
+                    <div className={`w-11 h-10 rounded-xl border shrink-0 flex items-center justify-center font-mono font-bold text-[11px] ${st.chip}`}>
+                      {sub.code || 'SUB'}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-slate-900 text-[13px] truncate">{sub.name}</div>
+                      <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${st.pill}`}>
+                        {sub.type || 'Compulsory'}
+                      </span>
+                    </div>
+                    {isPrincipalOrAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => setEditSub({ ...sub })}
+                        title="Edit Subject"
+                        className="shrink-0 p-2 rounded-lg text-primary-700 hover:bg-primary-50 transition-colors cursor-pointer"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              {subjects.length === 0 && (
+                <div className="py-10 text-center text-slate-400">No subjects added yet.</div>
+              )}
+            </div>
+
+            {/* Desktop rich grid (≥ sm) */}
+            <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {subjects.map((sub) => {
+                const st = getSubjectTheme(sub.type);
+                return (
+                  <div
+                    key={sub.id}
+                    className="relative bg-white border border-slate-200 hover:border-slate-300 hover:shadow-md rounded-xl p-3.5 pl-4 flex items-center gap-3 overflow-hidden transition-all"
+                  >
+                    <div className={`absolute left-0 top-0 bottom-0 w-1 ${st.bar}`} />
+                    <div className={`w-11 h-10 rounded-lg border shrink-0 flex items-center justify-center font-mono font-bold text-[11px] ${st.chip}`}>
+                      {sub.code || 'SUB'}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold text-slate-900 text-[13px] truncate">{sub.name}</div>
+                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${st.pill}`}>
+                        {sub.type || 'Compulsory'}
+                      </span>
+                    </div>
+                    {isPrincipalOrAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => setEditSub({ ...sub })}
+                        className="shrink-0 p-2 rounded-lg text-primary-700 hover:bg-primary-50 transition-colors cursor-pointer"
+                        title="Edit Subject"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              {subjects.length === 0 && (
+                <div className="col-span-3 py-10 text-center text-slate-400 bg-white border border-slate-200 rounded-xl">No subjects added yet.</div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
 
       <Modal open={assignModal} onClose={() => setAssignModal(false)} title={`Assign Teachers — ${openedClass?.name || ''} (Section ${assignSection})`} maxWidth="max-w-xl">
