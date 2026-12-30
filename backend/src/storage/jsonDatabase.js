@@ -6,12 +6,6 @@ import { buildInitialSeed } from './initialSeed.js';
 import { compactDateParts, timestampKarachi, uid } from '../utils/dateKarachi.js';
 import { ensureRollNumbers } from '../utils/rollNo.js';
 
-/**
- * Build a completely blank system state from the current settings.
- * Keeps only: the Admin account, school settings, classes, subjects,
- * fee structures, and academic sessions — everything else is wiped to zero.
- * No dummy students, no dummy staff, no demo data whatsoever.
- */
 function buildBlankState() {
   const seed = buildInitialSeed();
   const adminUser = {
@@ -304,7 +298,7 @@ export class JsonDatabase {
   async resetToSeed(user) {
     const safetySnapshot = this.createSnapshot('pre-reset');
     const job = this.queue.then(async () => {
-      const blank = buildBlankState(this.state);
+      const blank = buildBlankState();
       this.appendAudit(blank, {
         user,
         action: 'FULL_RESET',

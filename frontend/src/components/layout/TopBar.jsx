@@ -154,9 +154,13 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
       }
 
       if (pendingCount > 0) {
-        const { syncedCount, remainingCount } = await syncOfflineQueue(token);
+        const { syncedCount, remainingCount, failedCount, failedItems } = await syncOfflineQueue(token);
         dispatch(setPendingCount(remainingCount));
         if (syncedCount > 0) dispatch(pushToast({ message: `Synced ${syncedCount} offline record(s).` }));
+        if (failedCount > 0) {
+          const firstErr = failedItems[0]?.error ? ` ${failedItems[0].error}` : '';
+          dispatch(pushToast({ type: 'error', message: `${failedCount} offline record(s) could not be synced.${firstErr}` }));
+        }
       }
       dispatch(smsApi.util.invalidateTags([
         'Dashboard','Students','Academics','Attendance','StudentAttendance',

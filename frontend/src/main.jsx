@@ -27,7 +27,7 @@ async function runAutoSync() {
   if (!navigator.onLine || !pending) return;
 
   store.dispatch(setSyncing(true));
-  const { syncedCount, remainingCount } = await syncOfflineQueue(token);
+  const { syncedCount, remainingCount, failedCount, failedItems } = await syncOfflineQueue(token);
   store.dispatch(setPendingCount(remainingCount));
   store.dispatch(setSyncing(false));
 
@@ -36,6 +36,10 @@ async function runAutoSync() {
       'Dashboard', 'Students', 'Academics', 'Attendance', 'Fees', 'Finance', 'Staff', 'Exams', 'Timetable', 'Events', 'Users', 'Settings', 'Records', 'Communication',
     ]));
     store.dispatch(pushToast({ message: `Back online! Synced ${syncedCount} offline change(s) to server.` }));
+  }
+  if (failedCount > 0) {
+    const firstErr = failedItems[0]?.error ? ` ${failedItems[0].error}` : '';
+    store.dispatch(pushToast({ type: 'error', message: `${failedCount} offline change(s) could not be synced.${firstErr}` }));
   }
 }
 
