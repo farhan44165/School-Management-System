@@ -1,14 +1,40 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
-import { AlertCircle, ArrowLeft, ArrowRight, Award, CheckCircle, ClipboardList, Clock, Edit, Eye, Lock, Printer, Save, Search, Trash2, Unlock, X } from 'lucide-react';
 import {
-  useGetExamsQuery, useGetExamResultsQuery, useSaveExamMarksMutation, useUnlockExamMarksMutation,
-  usePublishExamMutation, useGetSettingsQuery, useGetSessionsQuery, useGetClassesQuery, useGetResultCardsQuery, useSaveResultCardMutation, useDeleteResultCardMutation,
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  CheckCircle,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  Edit,
+  Eye,
+  Lock,
+  Printer,
+  Save,
+  SlidersHorizontal,
+  Trash2,
+  Unlock,
+} from 'lucide-react';
+import {
+  useGetExamsQuery,
+  useGetExamResultsQuery,
+  useSaveExamMarksMutation,
+  useUnlockExamMarksMutation,
+  usePublishExamMutation,
+  useGetSettingsQuery,
+  useGetSessionsQuery,
+  useGetClassesQuery,
+  useGetResultCardsQuery,
+  useSaveResultCardMutation,
+  useDeleteResultCardMutation,
 } from '../../services/smsApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { pushToast } from '../../components/ui/toastSlice.js';
-import PageHeader from '../../components/ui/PageHeader.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import SearchInput from '../../components/ui/SearchInput.jsx';
@@ -25,6 +51,7 @@ export default function ResultsScreen() {
   const [sessionFilter, setSessionFilter] = useState('');
   const [selectedClassId, setSelectedClassId] = useState('');
   const [classSearch, setClassSearch] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [examId, setExamId] = useState(searchParams.get('examId') || '');
   const [sectionFilter, setSectionFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -38,6 +65,7 @@ export default function ResultsScreen() {
   const [unlockPassword, setUnlockPassword] = useState('');
   const [deleteCardTarget, setDeleteCardTarget] = useState(null);
   const [deleteCardPassword, setDeleteCardPassword] = useState('');
+  const [expandedIds, setExpandedIds] = useState({});
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -48,9 +76,16 @@ export default function ResultsScreen() {
   const { data: sessRes } = useGetSessionsQuery();
   const { data: clsRes, isLoading: loadingClasses } = useGetClassesQuery();
   const { data: exRes, isLoading: loadingExams } = useGetExamsQuery({ sessionId: sessionFilter });
+  const sessions = sessRes?.data || EMPTY;
   const classes = clsRes?.data || EMPTY;
   const allExams = exRes?.data || EMPTY;
   const selectedClassObj = classes.find((c) => c.id === selectedClassId) || null;
+
+  const activeSessionLabel = useMemo(() => {
+    if (!sessionFilter) return 'All Sessions';
+    const found = sessions.find((s) => s.id === sessionFilter);
+    return found ? `Session ${found.name}` : 'Filtered Session';
+  }, [sessionFilter, sessions]);
 
   const classExams = useMemo(
     () => (selectedClassId ? allExams.filter((e) => e.classId === selectedClassId) : EMPTY),
@@ -126,6 +161,17 @@ export default function ResultsScreen() {
     [savedResultCards, selectedClassId]
   );
 
+  const overviewStats = useMemo(() => {
+    const totalStudents = classes.reduce((sum, c) => sum + (c.studentCount ?? 0), 0);
+    const published = allExams.filter((e) => e.published).length;
+    return {
+      classesCount: classes.length,
+      totalStudents,
+      published,
+      savedCards: savedResultCards.length,
+    };
+  }, [classes, allExams, savedResultCards.length]);
+
   const persistCardToSystem = async (c) => {
     if (!c) return;
     await saveResultCard({
@@ -176,7 +222,7 @@ export default function ResultsScreen() {
       if (q && !(r.studentName || '').toLowerCase().includes(q) && !String(r.rollNo || '').includes(q) && (isTeacher || !(r.admissionNo || '').toLowerCase().includes(q))) return false;
       return true;
     });
-  }, [results, sectionFilter, search]);
+  }, [results, sectionFilter, search, isTeacher]);
 
   // For teachers, only display subjects assigned to them in the marks grid
   const visibleSubjects = useMemo(() => {
@@ -355,52 +401,212 @@ export default function ResultsScreen() {
   };
 
   return (
-    <div>
-      <PageHeader
-        title={isTeacher ? 'Subject Marks Upload' : 'Results & Report Cards (DMC)'}
-        subtitle={
-          selectedClassObj
-            ? `${selectedClassObj.name} — ${isTeacher ? 'Upload exam marks for your assigned subjects' : 'Review subject-wise uploads, unlock expired teacher windows, and print DMCs'}`
-            : 'Select a class to enter exam marks, publish results, and print report cards'
-        }
-        actions={
-          selectedClassId ? (
-            <button onClick={() => window.print()} className="px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5">
-              <Printer className="w-4 h-4" /> Print Result Sheet
+    <div className="space-y-3">
+      {/* Compact Header — Title + Contextual Actions */}
+      <div className="flex items-center justify-between gap-2.5 no-print">
+        <div className="flex items-center gap-2 min-w-0">
+          {selectedClassId && (
+            <button
+              type="button"
+              onClick={handleBackToClasses}
+              aria-label="Back to classes"
+              className="w-9 h-9 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 inline-flex items-center justify-center shrink-0 shadow-xs transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
             </button>
-          ) : null
-        }
-      />
+          )}
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight truncate">
+              {selectedClassObj ? selectedClassObj.name : isTeacher ? 'Subject Marks' : 'Results & DMCs'}
+            </h1>
+            <p className="text-[11px] text-slate-500 hidden sm:block truncate">
+              {selectedClassObj
+                ? isTeacher
+                  ? 'Upload exam marks for your assigned subjects'
+                  : 'Enter marks, publish results, and print report cards (DMCs)'
+                : 'Select a class to enter exam marks, publish results, and print report cards'}
+            </p>
+          </div>
+        </div>
+
+        {selectedClassId && detail && (
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="h-9 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs shrink-0"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Print Result Sheet</span>
+            <span className="sm:hidden">Print</span>
+          </button>
+        )}
+      </div>
 
       {!selectedClassId ? (
         /* ── Master List: All Classes ─────────────────────────────────────── */
         <>
-          <div className="bg-white border border-slate-200 rounded-xl p-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs no-print">
-            <SearchInput
-              className="sm:col-span-2"
-              placeholder="Search class name or section..."
-              value={classSearch}
-              onChange={setClassSearch}
-            />
-            <select value={sessionFilter} onChange={(e) => setSessionFilter(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-lg bg-white">
-              <option value="">All Sessions</option>
-              {(sessRes?.data || []).map((s) => <option key={s.id} value={s.id}>Session {s.name}</option>)}
-            </select>
+          {/* Balanced Teal Hero KPI Card */}
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0a6560] via-[#0d8a8e] to-[#0a7a7e] text-white shadow-lg no-print">
+            <div className="pointer-events-none absolute -top-16 -right-16 w-52 h-52 rounded-full bg-white/10 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-20 -left-16 w-56 h-56 rounded-full bg-teal-200/10 blur-3xl" />
+
+            <div className="relative px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-4 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase text-white/65 truncate">
+                  Results Overview · {activeSessionLabel}
+                </p>
+                <div className="flex items-baseline gap-2.5 mt-1.5">
+                  <span className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none">
+                    {overviewStats.published}
+                  </span>
+                  <span className="text-xs sm:text-sm font-semibold text-white/85 whitespace-nowrap">
+                    published exam{overviewStats.published !== 1 ? 's' : ''}
+                  </span>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-white/95 whitespace-nowrap shrink-0">
+                {overviewStats.savedCards} Saved DMC{overviewStats.savedCards !== 1 ? 's' : ''}
+              </span>
+            </div>
+
+            <div className="relative mx-4 sm:mx-6 border-t border-white/10" />
+
+            <div className="relative grid grid-cols-4 divide-x divide-white/10">
+              <div className="px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-white/65 truncate">Classes</div>
+                <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{overviewStats.classesCount}</div>
+              </div>
+              <div className="px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-sky-200 truncate">Students</div>
+                <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{overviewStats.totalStudents}</div>
+              </div>
+              <div className="px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-200 truncate">Published</div>
+                <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{overviewStats.published}</div>
+              </div>
+              <div className="px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-200 truncate">DMCs</div>
+                <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{overviewStats.savedCards}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Clean Search + Collapsible Filters Bar */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-2.5 sm:p-3 shadow-xs space-y-2.5 no-print">
+            <div className="flex items-center gap-2">
+              <div className="flex-1 min-w-0">
+                <SearchInput
+                  value={classSearch}
+                  onChange={setClassSearch}
+                  placeholder="Search class name or section..."
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                aria-expanded={showFilters}
+                aria-label="Toggle filters"
+                className={`h-[36px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                  showFilters || sessionFilter
+                    ? 'bg-primary-600 text-white border-primary-600 shadow-xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Filters</span>
+              </button>
+            </div>
+
+            {showFilters && (
+              <div className="pt-2.5 border-t border-slate-100">
+                <div className="max-w-xs">
+                  <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Academic Session</label>
+                  <select
+                    aria-label="Academic Session"
+                    value={sessionFilter}
+                    onChange={(e) => setSessionFilter(e.target.value)}
+                    className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
+                  >
+                    <option value="">All Sessions</option>
+                    {sessions.map((s) => (
+                      <option key={s.id} value={s.id}>Session {s.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
 
           {loadingClasses || loadingExams ? (
             <TableSkeleton rows={8} cols={5} />
           ) : (
-            <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-              <div className="overflow-x-auto thin-scroll">
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+              {/* Mobile / Small Tablet — clean compact clickable rows, zero horizontal overflow */}
+              <div className="md:hidden">
+                <div className="px-3.5 py-2 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between text-[10px] font-semibold text-slate-400 uppercase tracking-wide">
+                  <span>Class</span>
+                  <span>Published</span>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {filteredClasses.length === 0 ? (
+                    <div className="px-4 py-10 text-center text-slate-400 text-xs">
+                      No classes match your search.
+                    </div>
+                  ) : (
+                    filteredClasses.map((cls) => {
+                      const stats = examStatsByClass[cls.id] || { total: 0, published: 0 };
+                      const badgeText = cls.name.replace(/^Class\s+/i, '').slice(0, 2).toUpperCase();
+                      return (
+                        <button
+                          key={cls.id}
+                          type="button"
+                          onClick={() => openClassResults(cls.id)}
+                          className="w-full px-3.5 py-3 flex items-center gap-3 text-left hover:bg-slate-50 active:bg-slate-100/70 transition-colors"
+                        >
+                          <div className="w-9 h-9 rounded-xl bg-primary-50 border border-primary-100 text-primary-700 font-bold text-[11px] flex items-center justify-center shrink-0">
+                            {badgeText}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-[13.5px] font-semibold text-slate-900 truncate leading-tight">
+                              {cls.name}
+                            </div>
+                            <div className="text-[11px] text-slate-400 truncate mt-0.5 leading-tight">
+                              {(cls.sections || ['A']).map((s) => `Sec ${s}`).join(' · ')} · {cls.studentCount ?? 0} students
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {stats.published > 0 ? (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[10.5px] whitespace-nowrap">
+                                {stats.published} Pub
+                              </span>
+                            ) : stats.total > 0 ? (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold text-[10.5px] whitespace-nowrap">
+                                {stats.total} Draft
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-400 font-medium text-[10.5px] whitespace-nowrap">
+                                0
+                              </span>
+                            )}
+                            <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase whitespace-nowrap">
-                      <th className="py-3 px-4">Class Name</th>
-                      <th className="py-3 px-4">Sections</th>
-                      <th className="py-3 px-4 text-center">Total Students</th>
-                      <th className="py-3 px-4 text-center">Published Exams</th>
-                      <th className="py-3 px-4 text-right">Action</th>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">
+                      <th className="py-2.5 px-4">Class Name</th>
+                      <th className="py-2.5 px-4">Sections</th>
+                      <th className="py-2.5 px-4 text-center">Total Students</th>
+                      <th className="py-2.5 px-4 text-center">Published Exams</th>
+                      <th className="py-2.5 px-4 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -413,13 +619,9 @@ export default function ResultsScreen() {
                           className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
                         >
                           <td className="py-3 px-4 whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); openClassResults(cls.id); }}
-                              className="font-semibold text-slate-900 group-hover:text-primary-700 group-hover:underline text-left"
-                            >
+                            <span className="font-semibold text-slate-900 group-hover:text-primary-700 group-hover:underline">
                               {cls.name}
-                            </button>
+                            </span>
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap">
                             <div className="flex flex-wrap gap-1.5">
@@ -474,100 +676,196 @@ export default function ResultsScreen() {
         /* ── Class Detail View: Marks Entry & DMCs ────────────────────────── */
         <>
           {detail && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5 text-xs no-print">
-              <div className="bg-white border border-slate-200 rounded-xl p-4">
-                <div className="text-slate-500">Students Appeared</div>
-                <div className="text-xl font-bold text-slate-900 mt-1">{filteredResults.length}</div>
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0a6560] via-[#0d8a8e] to-[#0a7a7e] text-white shadow-lg no-print">
+              <div className="pointer-events-none absolute -top-16 -right-16 w-52 h-52 rounded-full bg-white/10 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-20 -left-16 w-56 h-56 rounded-full bg-teal-200/10 blur-3xl" />
+
+              <div className="relative px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-4 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase text-white/65 truncate">
+                    {detail.title} · {detail.className}
+                  </p>
+                  <div className="flex items-baseline gap-2.5 mt-1.5">
+                    <span className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none">
+                      {passRate}%
+                    </span>
+                    <span className="text-xs sm:text-sm font-semibold text-white/85 whitespace-nowrap">
+                      class pass rate
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {hasAnyLockedMarks && (
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-amber-400/25 border border-amber-300/40 text-[10px] font-bold text-amber-100 whitespace-nowrap">
+                      <Lock className="w-3 h-3" /> 1h Lock
+                    </span>
+                  )}
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-white/95 whitespace-nowrap">
+                    {detail.published ? 'Published' : 'Draft'}
+                  </span>
+                </div>
               </div>
-              <div className="bg-white border border-slate-200 rounded-xl p-4">
-                <div className="text-slate-500">Class Pass Rate</div>
-                <div className="text-xl font-bold text-emerald-700 mt-1">{passRate}%</div>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-xl p-4">
-                <div className="text-slate-500">Highest Percentage</div>
-                <div className="text-xl font-bold text-primary-700 mt-1">{topScore}%</div>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-xl p-4">
-                <div className="text-slate-500">Result Status</div>
-                <div className="mt-1.5 flex items-center gap-2">
-                  <Badge label={detail.published ? 'Published' : 'Draft'} />
-                  {hasAnyLockedMarks && <span className="text-[11px] font-semibold text-amber-700">1h Lock Active</span>}
+
+              <div className="relative mx-4 sm:mx-6 border-t border-white/10" />
+
+              <div className="relative grid grid-cols-4 divide-x divide-white/10">
+                <div className="px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-white/65 truncate">Students</div>
+                  <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{filteredResults.length}</div>
+                </div>
+                <div className="px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-200 truncate">Passed</div>
+                  <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{passCount}</div>
+                </div>
+                <div className="px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-200 truncate">Top Score</div>
+                  <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{topScore}%</div>
+                </div>
+                <div className="px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-sky-200 truncate">Papers</div>
+                  <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{visibleSubjects.length}</div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Back to Classes + Session, Exam Term, Section & Student Search Filters */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 mb-5 space-y-3 text-xs no-print">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleBackToClasses}
-                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" /> Back to Classes
-                </button>
-                <div>
-                  <div className="text-sm font-bold text-slate-900">{selectedClassObj?.name || 'Class'}</div>
-                  <div className="text-[11px] text-slate-500">
-                    {classExams.length} exam term(s) · {selectedClassObj?.studentCount ?? 0} enrolled student(s)
-                  </div>
-                </div>
+          {/* Clean Search + Collapsible Filters Bar */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-2.5 sm:p-3 shadow-xs space-y-2.5 no-print">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex-1 min-w-[160px]">
+                <SearchInput
+                  value={search}
+                  onChange={setSearch}
+                  placeholder={isTeacher ? 'Search student or Roll No...' : 'Search student, roll, adm no...'}
+                />
               </div>
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                aria-expanded={showFilters}
+                aria-label="Toggle filters"
+                className={`h-[36px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                  showFilters || sectionFilter || sessionFilter
+                    ? 'bg-primary-600 text-white border-primary-600 shadow-xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Filters</span>
+              </button>
 
               {detail && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="hidden sm:flex items-center gap-1.5 shrink-0">
                   {isPrincipalOrAdmin && hasAnyLockedMarks && (
                     <button
+                      type="button"
                       onClick={handleUnlockClick}
                       disabled={unlocking}
-                      className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg inline-flex items-center gap-1.5"
+                      className="h-[36px] px-3 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl text-xs inline-flex items-center gap-1.5 whitespace-nowrap"
                     >
-                      <Unlock className="w-3.5 h-3.5" /> {unlocking ? 'Unlocking...' : 'Unlock Marks (1h)'}
+                      <Unlock className="w-3.5 h-3.5" /> {unlocking ? 'Unlocking...' : 'Unlock (1h)'}
                     </button>
                   )}
                   {canSaveAnyMarks && (
                     <button
+                      type="button"
                       disabled={saving}
                       onClick={handleSaveGridMarks}
-                      className="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg inline-flex items-center gap-1.5"
+                      className="h-[36px] px-3.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-xl text-xs inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap"
                     >
                       <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save Marks'}
                     </button>
                   )}
                   {isPrincipalOrAdmin && (
-                    <button onClick={() => publishExam({ id: detail.id, published: !detail.published })} className="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-lg inline-flex items-center gap-1">
-                      <CheckCircle className="w-3.5 h-3.5" /> {detail.published ? 'Unpublish' : 'Approve & Publish'}
+                    <button
+                      type="button"
+                      onClick={() => publishExam({ id: detail.id, published: !detail.published })}
+                      className="h-[36px] px-3 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl text-xs inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" /> {detail.published ? 'Unpublish' : 'Publish'}
                     </button>
                   )}
                 </div>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              <select value={sessionFilter} onChange={(e) => setSessionFilter(e.target.value)} className="px-3 py-2 border rounded-lg bg-white">
-                <option value="">All Sessions</option>
-                {(sessRes?.data || []).map((s) => <option key={s.id} value={s.id}>Session {s.name}</option>)}
-              </select>
-              <select value={examId} onChange={(e) => { setExamId(e.target.value); setSectionFilter(''); }} className="px-3 py-2 border rounded-lg font-semibold bg-white">
-                {classExams.length === 0 && <option value="">No Exam Terms for This Class</option>}
-                {classExams.map((e) => <option key={e.id} value={e.id}>{e.title} ({e.published ? 'Published' : 'Draft'})</option>)}
-              </select>
-              <select value={sectionFilter} onChange={(e) => setSectionFilter(e.target.value)} className="px-3 py-2 border rounded-lg bg-white">
-                <option value="">All Sections</option>
-                {sections.map((sec) => <option key={sec} value={sec}>Section {sec}</option>)}
-              </select>
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                <input type="text" placeholder={isTeacher ? 'Search student or Roll No...' : 'Search student, Roll No or Adm No...'} value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-8 pr-8 py-2 border rounded-lg" />
-                {search && (<button type="button" onClick={() => setSearch('')} title="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X className="w-3.5 h-3.5" /></button>)}
+            {/* Mobile action buttons row */}
+            {detail && (canSaveAnyMarks || isPrincipalOrAdmin) && (
+              <div className="flex flex-wrap sm:hidden gap-2">
+                {canSaveAnyMarks && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleSaveGridMarks}
+                    className="flex-1 h-9 px-3 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-xl text-xs inline-flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+                  >
+                    <Save className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Save Marks'}
+                  </button>
+                )}
+                {isPrincipalOrAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => publishExam({ id: detail.id, published: !detail.published })}
+                    className="flex-1 h-9 px-3 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <CheckCircle className="w-3.5 h-3.5" /> {detail.published ? 'Unpublish' : 'Publish'}
+                  </button>
+                )}
+                {isPrincipalOrAdmin && hasAnyLockedMarks && (
+                  <button
+                    type="button"
+                    onClick={handleUnlockClick}
+                    disabled={unlocking}
+                    className="w-full h-9 px-3 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <Unlock className="w-3.5 h-3.5" /> {unlocking ? 'Unlocking...' : 'Unlock Marks (1h)'}
+                  </button>
+                )}
               </div>
-            </div>
+            )}
+
+            {/* Expandable Filters panel */}
+            {showFilters && (
+              <div className="pt-2.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Session</label>
+                  <select
+                    value={sessionFilter}
+                    onChange={(e) => setSessionFilter(e.target.value)}
+                    className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
+                  >
+                    <option value="">All Sessions</option>
+                    {sessions.map((s) => <option key={s.id} value={s.id}>Session {s.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Exam Term</label>
+                  <select
+                    value={examId}
+                    onChange={(e) => { setExamId(e.target.value); setSectionFilter(''); }}
+                    className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-semibold bg-white"
+                  >
+                    {classExams.length === 0 && <option value="">No Exam Terms</option>}
+                    {classExams.map((e) => <option key={e.id} value={e.id}>{e.title} ({e.published ? 'Published' : 'Draft'})</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Section</label>
+                  <select
+                    value={sectionFilter}
+                    onChange={(e) => setSectionFilter(e.target.value)}
+                    className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
+                  >
+                    <option value="">All Sections</option>
+                    {sections.map((sec) => <option key={sec} value={sec}>Section {sec}</option>)}
+                  </select>
+                </div>
+              </div>
+            )}
 
             {isTeacher && detail && (
               <div className="text-[11px] text-slate-500">
-                Only your assigned subjects are shown. Marks lock automatically 1 hour after first submission (afterwards Admin, Principal, or Office Staff can edit).
+                Only your assigned subjects are shown. Marks lock automatically 1 hour after first submission.
               </div>
             )}
           </div>
@@ -575,252 +873,696 @@ export default function ResultsScreen() {
           {loadingExams || loadingResults ? (
             <TableSkeleton rows={6} cols={6} />
           ) : detail ? (
-        <>
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto thin-scroll text-xs no-print">
-          <div className="p-4 border-b flex items-center justify-between bg-slate-50/70">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">{school?.schoolName || 'My School'} — {detail.title} ({detail.className})</h3>
-              <p className="text-[11px] text-slate-500">{formatPKDate(detail.startDate)} to {formatPKDate(detail.endDate)}</p>
+            <>
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden text-xs no-print">
+                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+                  <div className="min-w-0">
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                      {detail.title} · {detail.className}
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      <span className="font-mono whitespace-nowrap">{formatPKDate(detail.startDate)}</span>
+                      {' – '}
+                      <span className="font-mono whitespace-nowrap">{formatPKDate(detail.endDate)}</span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 md:hidden">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const allExpanded = filteredResults.length > 0 && filteredResults.every((r) => expandedIds[r.studentId]);
+                        if (allExpanded) {
+                          setExpandedIds({});
+                        } else {
+                          const next = {};
+                          for (const r of filteredResults) next[r.studentId] = true;
+                          setExpandedIds(next);
+                        }
+                      }}
+                      className="h-7 px-2.5 rounded-lg bg-white border border-slate-200 text-[10.5px] font-semibold text-slate-600 hover:bg-slate-50 whitespace-nowrap"
+                    >
+                      {filteredResults.length > 0 && filteredResults.every((r) => expandedIds[r.studentId]) ? 'Collapse' : 'Expand All'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Mobile Expandable Student Marks Cards — Zero Horizontal Scroll */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {filteredResults.length === 0 ? (
+                    <div className="py-10 px-4 text-center text-slate-400">No students match your filter.</div>
+                  ) : (
+                    filteredResults.map((r) => {
+                      const isExpanded = Boolean(expandedIds[r.studentId]);
+                      const hasUploaded = r.subjectBreakdown.some((x) => x.uploaded);
+                      return (
+                        <div key={r.studentId} className={isExpanded ? 'bg-slate-50/40' : 'bg-white'}>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedIds((prev) => ({ ...prev, [r.studentId]: !prev[r.studentId] }))}
+                            className="w-full px-3.5 py-3 flex items-center gap-2.5 text-left active:bg-slate-50 transition-colors"
+                          >
+                            <span className="w-8 h-8 rounded-xl bg-primary-50 border border-primary-100 text-primary-700 font-bold text-[11px] flex items-center justify-center shrink-0 tabular-nums">
+                              {r.position ? `#${r.position}` : '—'}
+                            </span>
+                            <div className="flex-1 min-w-0">
+                              <div className="text-[13.5px] font-semibold text-slate-900 truncate leading-tight">
+                                {r.studentName}
+                              </div>
+                              <div className="text-[10.5px] text-slate-400 font-mono truncate mt-0.5 leading-tight">
+                                {isTeacher ? `Roll #${r.rollNo ?? '—'} · Sec ${r.section}` : `Roll #${r.rollNo ?? '—'} · Sec ${r.section} · ${r.admissionNo}`}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {hasUploaded ? (
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold tabular-nums whitespace-nowrap border ${
+                                    r.resultStatus === 'Pass'
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-rose-50 text-rose-700 border-rose-200'
+                                  }`}
+                                >
+                                  {r.percentage}% · {r.grade}
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-400 text-[10.5px] font-medium whitespace-nowrap">
+                                  Pending
+                                </span>
+                              )}
+                              <ChevronDown
+                                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                              />
+                            </div>
+                          </button>
+
+                          {isExpanded && (
+                            <div className="px-3.5 pb-3.5 pt-1 space-y-2.5">
+                              {/* 2-col subject marks grid */}
+                              <div className="grid grid-cols-2 gap-2">
+                                {visibleSubjects.map((sub) => {
+                                  const s = r.subjectBreakdown.find((x) => x.subjectId === sub.subjectId) || { subjectId: sub.subjectId, maxMarks: sub.maxMarks };
+                                  const key = `${r.studentId}_${sub.subjectId}`;
+                                  const editable = canEditCell(r, sub.subjectId);
+                                  const isAbs = Boolean(absentMap[key]);
+                                  return (
+                                    <div key={sub.subjectId} className="bg-white border border-slate-200 rounded-xl p-2 space-y-1.5">
+                                      <div className="flex items-center justify-between gap-1">
+                                        <span className="text-[11px] font-semibold text-slate-800 truncate" title={sub.subjectName}>
+                                          {sub.subjectName}
+                                        </span>
+                                        <span className="text-[9.5px] font-mono text-slate-400 shrink-0">/{s.maxMarks}</span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5">
+                                        <input
+                                          type="number"
+                                          min={0}
+                                          max={s.maxMarks}
+                                          disabled={!editable || isAbs}
+                                          placeholder={s.uploaded ? '' : '—'}
+                                          value={isAbs ? 0 : (marks[key] ?? '')}
+                                          onChange={(e) => setMarks({ ...marks, [key]: e.target.value })}
+                                          className="flex-1 min-w-0 px-2 py-1 border border-slate-200 rounded-lg text-center text-xs font-bold tabular-nums disabled:bg-slate-100 disabled:text-slate-400"
+                                        />
+                                        {editable ? (
+                                          <label className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500 cursor-pointer shrink-0">
+                                            <input
+                                              type="checkbox"
+                                              checked={isAbs}
+                                              onChange={(e) => setAbsentMap({ ...absentMap, [key]: e.target.checked })}
+                                              className="accent-sky-600"
+                                            />
+                                            Leave
+                                          </label>
+                                        ) : s.isAbsent ? (
+                                          <span className="text-[10px] font-semibold text-sky-700 shrink-0">Leave</span>
+                                        ) : null}
+                                      </div>
+                                      {renderSubjectLockStatus(sub.subjectId)}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+
+                              {/* Summary + Actions footer */}
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                                <div className="flex items-center gap-2 text-[11px]">
+                                  <span className="font-bold text-slate-800 tabular-nums">
+                                    Total: {r.totalObtained}/{r.totalMax}
+                                  </span>
+                                </div>
+                                {showConsolidatedCols && (
+                                  <div className="flex items-center gap-1.5">
+                                    {canStaffOrAdmin && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditResultCard(r)}
+                                        className="h-7 px-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1"
+                                      >
+                                        <Edit className="w-3 h-3" /> Edit
+                                      </button>
+                                    )}
+                                    {(!isTeacher || r.isClassInchargeForSection) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setCard(r)}
+                                        className="h-7 px-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-[11px] font-semibold inline-flex items-center gap-1"
+                                      >
+                                        <Award className="w-3 h-3" /> DMC
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table — compact columns, zero overlap, no attendance column */}
+                <div className="hidden md:block overflow-x-auto thin-scroll">
+                  <table className="w-full text-left border-separate border-spacing-0">
+                    <thead>
+                      <tr className="bg-slate-50 text-[10px] text-slate-500 uppercase tracking-wide">
+                        <th className="py-2.5 pl-3 pr-2 min-w-[180px] sticky left-0 z-20 bg-slate-50 border-b border-slate-200 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.06)]">
+                          Student
+                        </th>
+                        {visibleSubjects.map((s) => (
+                          <th key={s.subjectId} className="py-2 px-2 text-center leading-tight min-w-[78px] border-b border-slate-200 bg-slate-50">
+                            <div className="mx-auto">{s.subjectName}</div>
+                            <div className="text-[9px] font-mono text-slate-400 font-normal mt-0.5">/{s.maxMarks}</div>
+                            {renderSubjectLockStatus(s.subjectId)}
+                          </th>
+                        ))}
+                        <th className="py-2.5 px-2 text-center whitespace-nowrap border-b border-slate-200 bg-slate-50">Result</th>
+                        {showConsolidatedCols && (
+                          <th className="py-2.5 pl-2 pr-3 text-right whitespace-nowrap no-print sticky right-0 z-20 bg-slate-50 border-b border-slate-200 shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.06)]">
+                            Actions
+                          </th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredResults.map((r) => (
+                        <tr key={r.studentId} className="group bg-white hover:bg-slate-50 transition-colors">
+                          <td className="py-2 pl-3 pr-2 sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-b border-slate-100 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.06)]">
+                            <div className="flex items-center gap-2">
+                              <span className="w-7 text-[11px] font-bold text-primary-700 tabular-nums shrink-0">
+                                {r.position ? `#${r.position}` : <span className="text-slate-300 font-normal">—</span>}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-slate-900 truncate max-w-[145px]" title={r.studentName}>
+                                  {r.studentName}
+                                </div>
+                                <div className="text-[10.5px] text-slate-400 font-mono whitespace-nowrap">
+                                  {`Roll #${r.rollNo ?? '—'} · Sec ${r.section}`}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          {visibleSubjects.map((sub) => {
+                            const s = r.subjectBreakdown.find((x) => x.subjectId === sub.subjectId) || { subjectId: sub.subjectId, maxMarks: sub.maxMarks };
+                            const key = `${r.studentId}_${sub.subjectId}`;
+                            const editable = canEditCell(r, sub.subjectId);
+                            const isAbs = Boolean(absentMap[key]);
+                            return (
+                              <td key={sub.subjectId} className="py-2 px-2 text-center border-b border-slate-100">
+                                <div className="inline-flex flex-col items-center gap-0.5">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={s.maxMarks}
+                                    disabled={!editable || isAbs}
+                                    placeholder={s.uploaded ? '' : '—'}
+                                    value={isAbs ? '' : (marks[key] ?? '')}
+                                    onChange={(e) => setMarks({ ...marks, [key]: e.target.value })}
+                                    className="w-12 px-1 py-1 border border-slate-200 rounded-lg text-center text-[11.5px] font-semibold tabular-nums disabled:bg-slate-100 disabled:text-slate-400"
+                                  />
+                                  {editable && (
+                                    <label className="inline-flex items-center gap-0.5 text-[9.5px] text-slate-400 hover:text-sky-700 cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={isAbs}
+                                        onChange={(e) => setAbsentMap({ ...absentMap, [key]: e.target.checked })}
+                                        className="w-3 h-3 accent-sky-600"
+                                      />
+                                      Leave
+                                    </label>
+                                  )}
+                                  {!editable && s.isAbsent && <span className="text-[9.5px] font-semibold text-sky-700">Leave</span>}
+                                </div>
+                              </td>
+                            );
+                          })}
+                          <td className="py-2 px-2 text-center whitespace-nowrap border-b border-slate-100">
+                            {r.subjectBreakdown.some((s) => s.uploaded) ? (
+                              <>
+                                <div className="font-bold text-slate-900 text-[11.5px] tabular-nums leading-tight">
+                                  {r.totalObtained}/{r.totalMax}
+                                </div>
+                                <div className="inline-flex items-center gap-1 mt-0.5">
+                                  <span className="text-[10px] font-semibold text-slate-500 tabular-nums">{r.percentage}%</span>
+                                  <span
+                                    className={`px-1.5 py-0.2 rounded text-[9.5px] font-bold ${
+                                      r.resultStatus === 'Pass'
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : 'bg-rose-50 text-rose-700'
+                                    }`}
+                                  >
+                                    {r.grade}
+                                  </span>
+                                </div>
+                              </>
+                            ) : (
+                              <span className="text-[10.5px] font-medium text-slate-400">Pending</span>
+                            )}
+                          </td>
+                          {showConsolidatedCols && (
+                            <td className="py-2 pl-2 pr-3 text-right whitespace-nowrap no-print sticky right-0 z-10 bg-white group-hover:bg-slate-50 border-b border-slate-100 shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.06)]">
+                              <div className="inline-flex items-center justify-end gap-1">
+                                {canStaffOrAdmin && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditResultCard(r)}
+                                    title="Edit Student Result Card"
+                                    aria-label="Edit Marks"
+                                    className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition-colors"
+                                  >
+                                    <Edit className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                                {(!isTeacher || r.isClassInchargeForSection) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCard(r)}
+                                    className="px-2 py-1 bg-primary-50 text-primary-700 hover:bg-primary-100 border border-primary-200 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                                  >
+                                    <Award className="w-3 h-3" /> DMC
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                      {filteredResults.length === 0 && (
+                        <tr><td colSpan={visibleSubjects.length + 3} className="py-8 text-center text-slate-400">No students match your filter.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Dedicated Print-Only Whole Class Result Sheet */}
+              <div className={card ? 'hidden' : 'hidden print:block bg-white text-slate-900 p-4 text-xs'}>
+                <div className="text-center border-b-2 border-slate-300 pb-3 mb-4">
+                  {school?.logoUrl && (
+                    <img src={school.logoUrl} alt={school.schoolName} className="w-12 h-12 rounded-xl object-cover mx-auto mb-1.5 border border-slate-200" />
+                  )}
+                  <h2 className="text-lg font-bold uppercase tracking-wide text-slate-900">{school?.schoolName || 'My School'}</h2>
+                  {school?.address && <p className="text-[11px] text-slate-600">{school.address}{school?.phone ? ` · ${school.phone}` : ''}</p>}
+                  <p className="text-sm font-bold text-slate-800 mt-1.5">
+                    {detail.title} — {detail.className}{sectionFilter ? ` (Section ${sectionFilter})` : ''}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {formatPKDate(detail.startDate)} to {formatPKDate(detail.endDate)} · Class Result Sheet
+                  </p>
+                </div>
+
+                <table className="w-full border-collapse border border-slate-400 text-xs">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-800 uppercase text-[11px]">
+                      <th className="border border-slate-400 py-2 px-3 text-left">Roll No.</th>
+                      <th className="border border-slate-400 py-2 px-3 text-left">Student Name</th>
+                      <th className="border border-slate-400 py-2 px-3 text-left">Father Name</th>
+                      <th className="border border-slate-400 py-2 px-3 text-center">Total / Final Marks</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredResults.map((r) => (
+                      <tr key={r.studentId}>
+                        <td className="border border-slate-300 py-2 px-3 font-mono font-semibold">{r.admissionNo}</td>
+                        <td className="border border-slate-300 py-2 px-3 font-semibold">{r.studentName}</td>
+                        <td className="border border-slate-300 py-2 px-3">{r.fatherName || '—'}</td>
+                        <td className="border border-slate-300 py-2 px-3 text-center font-bold">{r.totalObtained} / {r.totalMax}</td>
+                      </tr>
+                    ))}
+                    {filteredResults.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="border border-slate-300 py-6 text-center text-slate-500">No students found.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+
+                <div className="flex justify-between pt-10 text-[11px] text-slate-600">
+                  <span className="border-t border-slate-400 pt-1 px-6">Class Teacher Signature</span>
+                  <span className="border-t border-slate-400 pt-1 px-6">Principal Signature</span>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-400 shadow-xs">
+              No examination found for {selectedClassObj?.name || 'this class'} in the selected session.
             </div>
-            <ClipboardList className="w-5 h-5 text-primary-600 no-print" />
+          )}
+        </>
+      )}
+
+      {/* Saved Result Cards History */}
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden no-print">
+        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+          <div className="min-w-0">
+            <h3 className="text-xs sm:text-sm font-bold text-slate-900">Saved Result Cards History</h3>
+            <p className="text-[11px] text-slate-500 truncate">
+              Previously saved or printed DMCs
+            </p>
           </div>
+          <span className="px-2.5 py-0.5 rounded-full bg-primary-50 text-primary-700 border border-primary-200 text-[11px] font-semibold shrink-0">
+            {visibleSavedCards.length} Saved
+          </span>
+        </div>
+
+        {/* Mobile Cards */}
+        <div className="md:hidden divide-y divide-slate-100 text-xs">
+          {visibleSavedCards.length === 0 ? (
+            <div className="py-8 px-4 text-center text-slate-400">
+              No Result Cards saved yet. Open any student DMC and click &quot;Save Result Card&quot;.
+            </div>
+          ) : (
+            visibleSavedCards.map((sc) => (
+              <div
+                key={sc.id}
+                onClick={() => sc.cardSnapshot && setCard(sc.cardSnapshot)}
+                className="p-3.5 space-y-2 active:bg-slate-50 transition-colors cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 text-[13px] truncate">{sc.studentName}</div>
+                    <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                      {sc.examName} · {sc.className}{sc.section ? ` Sec ${sc.section}` : ''}
+                    </div>
+                  </div>
+                  <Badge label={sc.grade} tone={sc.resultStatus === 'Pass' ? 'emerald' : 'rose'} />
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-slate-700 tabular-nums">
+                    {sc.totalObtained}/{sc.totalMax} ({sc.percentage}%)
+                  </span>
+                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => sc.cardSnapshot && setCard(sc.cardSnapshot)}
+                      title="View / Print Result Card"
+                      className="p-1.5 text-primary-700 hover:bg-primary-50 rounded-lg"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
+                    {canStaffOrAdmin && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (isAdmin) {
+                            try {
+                              const res = await deleteResultCard({ id: sc.id, password: '' }).unwrap();
+                              dispatch(pushToast({ message: res.message || 'Result Card moved to archive.' }));
+                            } catch (err) {
+                              dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Delete failed.' }));
+                            }
+                          } else {
+                            setDeleteCardTarget(sc);
+                            setDeleteCardPassword('');
+                          }
+                        }}
+                        title={isAdmin ? 'Delete (Admin Direct)' : 'Delete (Requires Principal Password)'}
+                        className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden md:block overflow-x-auto thin-scroll text-xs">
           <table className="w-full text-left">
             <thead>
-              <tr className="bg-slate-50 border-b text-[11px] text-slate-500 uppercase whitespace-nowrap">
-                <th className="py-2.5 px-2.5">Pos</th>
-                <th className="py-2.5 px-2.5">Student</th>
-                {visibleSubjects.map((s) => (
-                  <th key={s.subjectId} className="py-2.5 px-2 text-center">
-                    <div>{s.subjectName} ({s.maxMarks})</div>
-                    {renderSubjectLockStatus(s.subjectId)}
-                  </th>
-                ))}
-                {showConsolidatedCols && <th className="py-2.5 px-2.5 text-center">Attendance</th>}
-                <th className="py-2.5 px-2.5 text-center">Total</th>
-                <th className="py-2.5 px-2.5 text-center">%</th>
-                <th className="py-2.5 px-2.5 text-center">Grade</th>
-                <th className="py-2.5 px-2.5">DMC Status</th>
-                {showConsolidatedCols && <th className="py-2.5 px-2.5 text-right no-print">Actions</th>}
+              <tr className="bg-slate-50 border-b border-slate-200 text-[10px] text-slate-500 uppercase tracking-wide whitespace-nowrap">
+                <th className="py-2.5 px-3">Saved At (PKT)</th>
+                <th className="py-2.5 px-3">Exam</th>
+                <th className="py-2.5 px-3">Student</th>
+                <th className="py-2.5 px-3">Class &amp; Sec</th>
+                <th className="py-2.5 px-3 text-center">Marks</th>
+                <th className="py-2.5 px-3 text-center">Grade</th>
+                <th className="py-2.5 px-3">Saved By</th>
+                <th className="py-2.5 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredResults.map((r) => (
-                <tr key={r.studentId} className="hover:bg-slate-50">
-                  <td className="py-2.5 px-2.5 font-bold text-primary-700 whitespace-nowrap">#{r.position}</td>
-                  <td className="py-2.5 px-2.5 whitespace-nowrap">
-                    <div className="font-semibold text-slate-900">{r.studentName}</div>
-                    <div className="text-[11px] text-slate-400 font-mono">{isTeacher ? `Roll #${r.rollNo ?? '—'} · Sec ${r.section}` : `${r.admissionNo} · Roll #${r.rollNo ?? '—'} · Sec ${r.section}`}</div>
+              {visibleSavedCards.map((sc) => (
+                <tr
+                  key={sc.id}
+                  onClick={() => sc.cardSnapshot && setCard(sc.cardSnapshot)}
+                  className="hover:bg-primary-50/40 cursor-pointer transition-colors"
+                >
+                  <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">{sc.savedAt}</td>
+                  <td className="py-2.5 px-3 font-semibold text-primary-700 whitespace-nowrap">{sc.examName}</td>
+                  <td className="py-2.5 px-3 whitespace-nowrap">
+                    <span className="font-semibold text-slate-900">{sc.studentName}</span>{' '}
+                    <span className="font-mono text-[11px] text-slate-400">({sc.admissionNo})</span>
                   </td>
-                  {visibleSubjects.map((sub) => {
-                    const s = r.subjectBreakdown.find((x) => x.subjectId === sub.subjectId) || { subjectId: sub.subjectId, maxMarks: sub.maxMarks };
-                    const key = `${r.studentId}_${sub.subjectId}`;
-                    const editable = canEditCell(r, sub.subjectId);
-                    const isAbs = Boolean(absentMap[key]);
-                    return (
-                      <td key={sub.subjectId} className="py-2.5 px-2 text-center">
-                        <div className="inline-flex flex-col items-center gap-1">
-                          <input
-                            type="number"
-                            min={0}
-                            max={s.maxMarks}
-                            disabled={!editable || isAbs}
-                            placeholder={s.uploaded ? '' : '—'}
-                            value={isAbs ? 0 : (marks[key] ?? '')}
-                            onChange={(e) => setMarks({ ...marks, [key]: e.target.value })}
-                            className="w-16 px-2 py-1 border rounded text-center disabled:bg-slate-100 disabled:text-slate-500"
-                          />
-                          {editable && (
-                            <label className="inline-flex items-center gap-1 text-[10px] text-slate-500 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={isAbs}
-                                onChange={(e) => setAbsentMap({ ...absentMap, [key]: e.target.checked })}
-                              />
-                              Abs
-                            </label>
-                          )}
-                          {!editable && s.isAbsent && <span className="text-[10px] font-semibold text-rose-600">Absent</span>}
-                        </div>
-                      </td>
-                    );
-                  })}
-                  {showConsolidatedCols && (
-                    <td className="py-2.5 px-2.5 text-center whitespace-nowrap text-[11px] font-semibold text-slate-600">
-                      {r.attendance?.totalDays ? `${r.attendance.presentDays}/${r.attendance.totalDays} (${r.attendance.attendancePct}%)` : '—'}
-                    </td>
-                  )}
-                  <td className="py-2.5 px-2.5 text-center font-bold whitespace-nowrap">{r.totalObtained}/{r.totalMax}</td>
-                  <td className="py-2.5 px-2.5 text-center font-semibold whitespace-nowrap">{r.percentage}%</td>
-                  <td className="py-2.5 px-2.5 text-center font-bold whitespace-nowrap">{r.grade}</td>
-                  <td className="py-2.5 px-2.5 whitespace-nowrap"><Badge label={r.resultStatus} /></td>
-                  {showConsolidatedCols && (
-                    <td className="py-2.5 px-2.5 text-right whitespace-nowrap no-print">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        {canStaffOrAdmin && (
-                          <button onClick={() => openEditResultCard(r)} title="Edit Student Result Card" className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold inline-flex items-center gap-1">
-                            <Edit className="w-3 h-3" /> Edit
-                          </button>
-                        )}
-                        {(!isTeacher || r.isClassInchargeForSection) && (
-                          <button onClick={() => setCard(r)} className="px-2.5 py-1 bg-primary-50 text-primary-700 hover:bg-primary-100 border border-primary-200 rounded-lg font-semibold inline-flex items-center gap-1">
-                            <Award className="w-3.5 h-3.5" /> DMC
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  )}
+                  <td className="py-2.5 px-3 whitespace-nowrap">{sc.className}{sc.section ? ` - Sec ${sc.section}` : ''}</td>
+                  <td className="py-2.5 px-3 text-center font-semibold whitespace-nowrap">{sc.totalObtained}/{sc.totalMax} ({sc.percentage}%)</td>
+                  <td className="py-2.5 px-3 text-center whitespace-nowrap"><Badge label={sc.grade} tone={sc.resultStatus === 'Pass' ? 'emerald' : 'rose'} /></td>
+                  <td className="py-2.5 px-3 whitespace-nowrap">{sc.savedBy} <span className="text-[11px] text-slate-400">({sc.savedByRole})</span></td>
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => sc.cardSnapshot && setCard(sc.cardSnapshot)}
+                        title="View / Print Result Card"
+                        className="p-1.5 text-primary-700 hover:bg-primary-50 rounded-lg"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      {canStaffOrAdmin && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (isAdmin) {
+                              try {
+                                const res = await deleteResultCard({ id: sc.id, password: '' }).unwrap();
+                                dispatch(pushToast({ message: res.message || 'Result Card moved to archive.' }));
+                              } catch (err) {
+                                dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Delete failed.' }));
+                              }
+                            } else {
+                              setDeleteCardTarget(sc);
+                              setDeleteCardPassword('');
+                            }
+                          }}
+                          title={isAdmin ? 'Delete (Admin Direct)' : 'Delete (Requires Principal Password)'}
+                          className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
-              {filteredResults.length === 0 && (
-                <tr><td colSpan={visibleSubjects.length + 8} className="py-8 text-center text-slate-400">No students match your filter.</td></tr>
+              {visibleSavedCards.length === 0 && (
+                <tr><td colSpan={8} className="py-8 text-center text-slate-400">No Result Cards saved yet. Open any student DMC and click &quot;Save Result Card&quot; or &quot;Print Report Card&quot;.</td></tr>
               )}
             </tbody>
           </table>
         </div>
-
-        {/* Dedicated Print-Only Whole Class Result Sheet (Roll No., Name, Father Name, Total Marks only) */}
-        <div className={card ? 'hidden' : 'hidden print:block bg-white text-slate-900 p-4 text-xs'}>
-          <div className="text-center border-b-2 border-slate-300 pb-3 mb-4">
-            {school?.logoUrl && (
-              <img src={school.logoUrl} alt={school.schoolName} className="w-12 h-12 rounded-xl object-cover mx-auto mb-1.5 border border-slate-200" />
-            )}
-            <h2 className="text-lg font-bold uppercase tracking-wide text-slate-900">{school?.schoolName || 'My School'}</h2>
-            {school?.address && <p className="text-[11px] text-slate-600">{school.address}{school?.phone ? ` · ${school.phone}` : ''}</p>}
-            <p className="text-sm font-bold text-slate-800 mt-1.5">
-              {detail.title} — {detail.className}{sectionFilter ? ` (Section ${sectionFilter})` : ''}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              {formatPKDate(detail.startDate)} to {formatPKDate(detail.endDate)} · Class Result Sheet
-            </p>
-          </div>
-
-          <table className="w-full border-collapse border border-slate-400 text-xs">
-            <thead>
-              <tr className="bg-slate-100 text-slate-800 uppercase text-[11px]">
-                <th className="border border-slate-400 py-2 px-3 text-left">Roll No.</th>
-                <th className="border border-slate-400 py-2 px-3 text-left">Student Name</th>
-                <th className="border border-slate-400 py-2 px-3 text-left">Father Name</th>
-                <th className="border border-slate-400 py-2 px-3 text-center">Total / Final Marks</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredResults.map((r) => (
-                <tr key={r.studentId}>
-                  <td className="border border-slate-300 py-2 px-3 font-mono font-semibold">{r.admissionNo}</td>
-                  <td className="border border-slate-300 py-2 px-3 font-semibold">{r.studentName}</td>
-                  <td className="border border-slate-300 py-2 px-3">{r.fatherName || '—'}</td>
-                  <td className="border border-slate-300 py-2 px-3 text-center font-bold">{r.totalObtained} / {r.totalMax}</td>
-                </tr>
-              ))}
-              {filteredResults.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="border border-slate-300 py-6 text-center text-slate-500">No students found.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-
-          <div className="flex justify-between pt-10 text-[11px] text-slate-600">
-            <span className="border-t border-slate-400 pt-1 px-6">Class Teacher Signature</span>
-            <span className="border-t border-slate-400 pt-1 px-6">Principal Signature</span>
-          </div>
-        </div>
-        </>
-      ) : (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-xs text-slate-400">
-          No examination found for {selectedClassObj?.name || 'this class'} in the selected session.
-        </div>
-      )}
-        </>
-      )}
+      </div>
 
       {/* Printable Official Consolidated Report Card (DMC) Modal */}
-      <Modal open={Boolean(card)} onClose={() => setCard(null)} title="Official Consolidated Result Card (DMC)" maxWidth="max-w-2xl" printable>
+      <Modal open={Boolean(card)} onClose={() => setCard(null)} title="Official Result Card (DMC)" maxWidth="max-w-2xl" printable>
         {card && (
           <div className="space-y-4 text-xs">
-            <div className="print-sheet border p-5 rounded-xl space-y-3">
-              <div className="text-center border-b pb-3">
-                <h4 className="font-bold text-base text-slate-900">{school?.schoolName || 'My School'}</h4>
-                <p className="text-[11px] text-slate-500">{school?.address} · {school?.phone}</p>
-                <div className="mt-1.5 inline-block px-3 py-0.5 bg-primary-600 text-white rounded text-[11px] font-semibold">
-                  {detail?.title} — Detailed Marks Certificate (DMC)
+            <div className="print-sheet border border-slate-200 rounded-2xl overflow-hidden bg-white">
+              {/* Top official accent bar */}
+              <div className="h-1.5 bg-gradient-to-r from-[#0a6560] via-[#0d8a8e] to-[#0a6560]" />
+
+              <div className="p-4 sm:p-6 space-y-4">
+                {/* School Header */}
+                <div className="text-center border-b border-slate-200 pb-3.5 space-y-1">
+                  {school?.logoUrl && (
+                    <img
+                      src={school.logoUrl}
+                      alt={school.schoolName}
+                      className="w-12 h-12 rounded-xl object-cover mx-auto mb-1.5 border border-slate-200"
+                    />
+                  )}
+                  <h4 className="font-black text-base sm:text-lg text-slate-900 tracking-tight uppercase leading-tight">
+                    {school?.schoolName || 'My School'}
+                  </h4>
+                  {(school?.address || school?.phone) && (
+                    <p className="text-[10.5px] sm:text-[11px] text-slate-500">
+                      {[school?.address, school?.phone].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  <div className="pt-1.5 flex flex-col items-center gap-1">
+                    <span className="inline-block px-3 py-0.5 rounded-full bg-primary-600 text-white text-[10px] font-bold uppercase tracking-wider">
+                      Detailed Marks Certificate (DMC)
+                    </span>
+                    <div className="text-[11.5px] font-bold text-slate-700">
+                      {detail?.title || card.examName}
+                    </div>
+                  </div>
                 </div>
-              </div>
 
-              {!card.isComplete && (
-                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-semibold flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{card.dmcStatus}</span>
+                {!card.isComplete && (
+                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-semibold flex items-center gap-2 text-[11px]">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{card.dmcStatus}</span>
+                  </div>
+                )}
+
+                {/* Structured 2-col / 3-col Student Details Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5 bg-slate-50 border border-slate-200/80 rounded-xl p-3 sm:p-3.5">
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">Student Name</div>
+                    <div className="text-[12px] font-bold text-slate-900 truncate mt-0.5">{card.studentName}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">Adm No</div>
+                    <div className="text-[12px] font-bold font-mono text-primary-700 truncate mt-0.5">{card.admissionNo}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">Father Name</div>
+                    <div className="text-[12px] font-semibold text-slate-800 truncate mt-0.5">{card.fatherName || '—'}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">Class / Section</div>
+                    <div className="text-[12px] font-semibold text-slate-800 truncate mt-0.5">
+                      {card.className}{card.section ? ` · Sec ${card.section}` : ''}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">Position</div>
+                    <div className="text-[12px] font-bold text-slate-900 mt-0.5">
+                      {card.position ? `#${card.position}` : '—'}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-semibold uppercase tracking-wide text-slate-400">Attendance</div>
+                    <div className="text-[12px] font-semibold text-slate-800 truncate mt-0.5">
+                      {card.attendance?.totalDays
+                        ? `${card.attendance.presentDays}/${card.attendance.totalDays} (${card.attendance.attendancePct}%)`
+                        : '—'}
+                    </div>
+                  </div>
                 </div>
-              )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg">
-                <div>Student: <strong>{card.studentName}</strong></div>
-                <div>Adm No: <strong className="font-mono">{card.admissionNo}</strong></div>
-                <div>Father Name: <strong>{card.fatherName || '—'}</strong></div>
-                <div>Class: <strong>{card.className} - Sec {card.section}</strong></div>
-                <div>Position: <strong>#{card.position}</strong></div>
-                <div>Attendance: <strong>{card.attendance?.totalDays ? `${card.attendance.presentDays} / ${card.attendance.totalDays} Days (${card.attendance.attendancePct}%)` : 'No Attendance Recorded'}</strong></div>
-              </div>
-
-              <div className="overflow-x-auto thin-scroll">
-              <table className="w-full text-left border rounded-lg overflow-hidden">
-                <thead>
-                  <tr className="bg-slate-100 text-[11px] text-slate-600">
-                    <th className="py-2 px-3">Subject</th>
-                    <th className="py-2 px-3 text-center">Total Marks</th>
-                    <th className="py-2 px-3 text-center">Obtained</th>
-                    <th className="py-2 px-3 text-center">% / Grade</th>
-                    <th className="py-2 px-3 text-right">Status / Remarks</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {card.subjectBreakdown.map((s) => {
-                    const pct = s.maxMarks > 0 && s.uploaded && !s.isAbsent ? Math.round((s.obtainedMarks / s.maxMarks) * 100) : null;
-                    return (
-                      <tr key={s.subjectId}>
-                        <td className="py-2 px-3 font-medium">{s.subjectName}</td>
-                        <td className="py-2 px-3 text-center">{s.maxMarks}</td>
-                        <td className="py-2 px-3 text-center font-bold">
-                          {!s.uploaded ? '—' : s.isAbsent ? 'Absent' : s.obtainedMarks}
-                        </td>
-                        <td className="py-2 px-3 text-center">
-                          {pct !== null ? `${pct}%` : '—'}
-                        </td>
-                        <td className="py-2 px-3 text-right">
-                          {!s.uploaded ? (
-                            <span className="text-amber-700 font-semibold">
-                              Pending Upload (Subject Teacher: {s.teacherName || 'Unassigned'})
-                            </span>
-                          ) : s.isAbsent ? (
-                            <span className="text-rose-700 font-semibold">Absent</span>
-                          ) : (
-                            <span className={s.isPass ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold'}>
-                              {s.isPass ? 'Pass' : 'Fail'}
-                            </span>
-                          )}
-                        </td>
+                {/* Zero-overflow Subject Marks Table */}
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wide text-slate-600">
+                        <th className="py-2 px-2.5 sm:px-3">Subject</th>
+                        <th className="py-2 px-1.5 sm:px-3 text-center">Max</th>
+                        <th className="py-2 px-1.5 sm:px-3 text-center">Obt.</th>
+                        <th className="py-2 px-1.5 sm:px-3 text-center">%</th>
+                        <th className="py-2 px-2 sm:px-3 text-right">Status</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-[11.5px]">
+                      {card.subjectBreakdown.map((s) => {
+                        const pct = s.maxMarks > 0 && s.uploaded && !s.isAbsent
+                          ? Math.round((s.obtainedMarks / s.maxMarks) * 100)
+                          : null;
+                        return (
+                          <tr key={s.subjectId} className="even:bg-slate-50/40">
+                            <td className="py-2 px-2.5 sm:px-3 font-semibold text-slate-800">{s.subjectName}</td>
+                            <td className="py-2 px-1.5 sm:px-3 text-center text-slate-500 tabular-nums">{s.maxMarks}</td>
+                            <td className="py-2 px-1.5 sm:px-3 text-center font-bold text-slate-900 tabular-nums">
+                              {!s.uploaded ? '—' : s.isAbsent ? 'Leave' : s.obtainedMarks}
+                            </td>
+                            <td className="py-2 px-1.5 sm:px-3 text-center text-slate-700 tabular-nums">
+                              {pct !== null ? `${pct}%` : '—'}
+                            </td>
+                            <td className="py-2 px-2 sm:px-3 text-right whitespace-nowrap">
+                              {!s.uploaded ? (
+                                <span className="text-[10px] font-semibold text-amber-700">Pending</span>
+                              ) : s.isAbsent ? (
+                                <span className="inline-block px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-bold">Leave</span>
+                              ) : (
+                                <span
+                                  className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                    s.isPass
+                                      ? 'bg-emerald-50 text-emerald-700'
+                                      : 'bg-rose-50 text-rose-700'
+                                  }`}
+                                >
+                                  {s.isPass ? 'Pass' : 'Fail'}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
 
-              <div className="p-3 bg-primary-50 border border-primary-100 rounded-lg flex flex-wrap justify-between gap-2 font-bold text-slate-900">
-                <span>Total: {card.totalObtained}/{card.totalMax} ({card.percentage}%)</span>
-                <span>Overall Grade: {card.grade} · Status: {card.dmcStatus}</span>
-              </div>
+                {/* 4-Box Official Result Summary Strip */}
+                <div className="grid grid-cols-4 divide-x divide-primary-200/70 bg-primary-50/80 border border-primary-200/80 rounded-xl overflow-hidden text-center">
+                  <div className="py-2.5 px-1.5">
+                    <div className="text-[9px] font-bold uppercase tracking-wide text-primary-700/80">Total</div>
+                    <div className="text-xs sm:text-sm font-black text-slate-900 tabular-nums mt-0.5">
+                      {card.totalObtained}/{card.totalMax}
+                    </div>
+                  </div>
+                  <div className="py-2.5 px-1.5">
+                    <div className="text-[9px] font-bold uppercase tracking-wide text-primary-700/80">Percent</div>
+                    <div className="text-xs sm:text-sm font-black text-primary-800 tabular-nums mt-0.5">
+                      {card.percentage}%
+                    </div>
+                  </div>
+                  <div className="py-2.5 px-1.5">
+                    <div className="text-[9px] font-bold uppercase tracking-wide text-primary-700/80">Grade</div>
+                    <div className="text-xs sm:text-sm font-black text-slate-900 mt-0.5">
+                      {card.grade}
+                    </div>
+                  </div>
+                  <div className="py-2.5 px-1.5">
+                    <div className="text-[9px] font-bold uppercase tracking-wide text-primary-700/80">Result</div>
+                    <div
+                      className={`text-xs sm:text-sm font-black mt-0.5 ${
+                        card.resultStatus === 'Pass' ? 'text-emerald-700' : 'text-rose-700'
+                      }`}
+                    >
+                      {card.resultStatus || card.dmcStatus}
+                    </div>
+                  </div>
+                </div>
 
-              <div className="flex justify-between pt-6 text-[11px] text-slate-500">
-                <span className="border-t border-slate-400 pt-1 px-4">Class Teacher</span>
-                <span className="border-t border-slate-400 pt-1 px-4">Controller of Exams</span>
-                <span className="border-t border-slate-400 pt-1 px-4">Principal Signature</span>
+                {/* Clean 3-Column Signature Lines with real gaps */}
+                <div className="grid grid-cols-3 gap-4 sm:gap-8 pt-10 text-center text-[10px] sm:text-[10.5px] font-semibold text-slate-600">
+                  <div className="border-t border-slate-400 pt-1.5">Class Teacher</div>
+                  <div className="border-t border-slate-400 pt-1.5">Exam Controller</div>
+                  <div className="border-t border-slate-400 pt-1.5">Principal</div>
+                </div>
               </div>
             </div>
-            <div className="flex flex-wrap justify-end gap-2 no-print">
+
+            {/* Balanced Action Bar */}
+            <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 no-print">
               {canStaffOrAdmin && card.subjectBreakdown && (
-                <button onClick={() => openEditResultCard(card)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => openEditResultCard(card)}
+                  className="h-9 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold inline-flex items-center justify-center gap-1.5"
+                >
                   <Edit className="w-3.5 h-3.5" /> Edit Marks
                 </button>
               )}
@@ -835,9 +1577,9 @@ export default function ResultsScreen() {
                     dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Could not save Result Card.' }));
                   }
                 }}
-                className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg font-semibold inline-flex items-center gap-1.5"
+                className="h-9 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-semibold inline-flex items-center justify-center gap-1.5"
               >
-                <Save className="w-3.5 h-3.5 text-primary-600" /> {savingCardRecord ? 'Saving...' : 'Save Result Card'}
+                <Save className="w-3.5 h-3.5 text-primary-600" /> {savingCardRecord ? 'Saving...' : 'Save Card'}
               </button>
               <button
                 type="button"
@@ -845,7 +1587,7 @@ export default function ResultsScreen() {
                   try { await persistCardToSystem(card); } catch {}
                   window.print();
                 }}
-                className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-semibold inline-flex items-center gap-1.5"
+                className="col-span-2 sm:col-span-1 h-9 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold inline-flex items-center justify-center gap-1.5 shadow-xs"
               >
                 <Printer className="w-3.5 h-3.5" /> Print Report Card
               </button>
@@ -858,7 +1600,7 @@ export default function ResultsScreen() {
       <Modal open={Boolean(editingCard)} onClose={() => setEditingCard(null)} title={`Edit Result Card — ${editingCard?.studentName || ''}`} maxWidth="max-w-md">
         {editingCard && (
           <form onSubmit={handleSaveSingleCard} className="space-y-3 text-xs">
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
               <div className="font-bold text-slate-900">{editingCard.studentName} ({editingCard.admissionNo})</div>
               <div className="text-[11px] text-slate-500">{editingCard.className} - Section {editingCard.section} · {detail?.title}</div>
             </div>
@@ -886,109 +1628,21 @@ export default function ResultsScreen() {
                       max={s.maxMarks}
                       value={editAbsent[s.subjectId] ? 0 : (editMarks[s.subjectId] ?? 0)}
                       onChange={(e) => setEditMarks({ ...editMarks, [s.subjectId]: e.target.value })}
-                      className="w-20 px-2.5 py-1.5 border rounded-lg text-center font-semibold disabled:bg-slate-100"
+                      className="w-20 px-2.5 py-1.5 border border-slate-200 rounded-lg text-center font-semibold disabled:bg-slate-100"
                     />
                   </div>
                 </div>
               ))}
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditingCard(null)} className="px-4 py-2 bg-slate-100 rounded-lg">Cancel</button>
-              <button type="submit" disabled={saving} className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-semibold">
+            <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingCard(null)} className="px-4 py-2 bg-slate-100 rounded-xl font-semibold">Cancel</button>
+              <button type="submit" disabled={saving} className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold">
                 {saving ? 'Saving...' : 'Save Result Card'}
               </button>
             </div>
           </form>
         )}
       </Modal>
-
-      {/* Saved Result Cards History */}
-      <div className="mt-6 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden no-print">
-        <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">Saved Result Cards History</h3>
-            <p className="text-[11px] text-slate-500">
-              Previously saved or printed Result Cards. Deleting a saved Result Card requires Principal password (Admin can delete directly); deleted cards are archived in Records &amp; Archive.
-            </p>
-          </div>
-          <span className="px-2.5 py-1 rounded-full bg-primary-50 text-primary-700 border border-primary-200 text-xs font-semibold">
-            {visibleSavedCards.length} Saved
-          </span>
-        </div>
-        <div className="overflow-x-auto thin-scroll text-xs">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-slate-50 border-b text-[11px] text-slate-500 uppercase whitespace-nowrap">
-                <th className="py-2 px-3">Saved At (PKT)</th>
-                <th className="py-2 px-3">Exam</th>
-                <th className="py-2 px-3">Student</th>
-                <th className="py-2 px-3">Class &amp; Sec</th>
-                <th className="py-2 px-3 text-center">Marks</th>
-                <th className="py-2 px-3 text-center">Grade</th>
-                <th className="py-2 px-3">Saved By</th>
-                <th className="py-2 px-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {visibleSavedCards.map((sc) => (
-                <tr
-                  key={sc.id}
-                  onClick={() => sc.cardSnapshot && setCard(sc.cardSnapshot)}
-                  className="hover:bg-emerald-50/50 cursor-pointer transition-colors"
-                >
-                  <td className="py-2 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">{sc.savedAt}</td>
-                  <td className="py-2 px-3 font-semibold text-primary-700 whitespace-nowrap">{sc.examName}</td>
-                  <td className="py-2 px-3 whitespace-nowrap">
-                    <span className="font-semibold text-slate-900">{sc.studentName}</span>{' '}
-                    <span className="font-mono text-[11px] text-slate-400">({sc.admissionNo})</span>
-                  </td>
-                  <td className="py-2 px-3 whitespace-nowrap">{sc.className}{sc.section ? ` - Sec ${sc.section}` : ''}</td>
-                  <td className="py-2 px-3 text-center font-semibold whitespace-nowrap">{sc.totalObtained}/{sc.totalMax} ({sc.percentage}%)</td>
-                  <td className="py-2 px-3 text-center whitespace-nowrap"><Badge label={sc.grade} tone={sc.resultStatus === 'Pass' ? 'emerald' : 'rose'} /></td>
-                  <td className="py-2 px-3 whitespace-nowrap">{sc.savedBy} <span className="text-[11px] text-slate-400">({sc.savedByRole})</span></td>
-                  <td className="py-2 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => sc.cardSnapshot && setCard(sc.cardSnapshot)}
-                        title="View / Print Result Card"
-                        className="p-1.5 text-primary-700 hover:bg-primary-50 rounded"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                      {canStaffOrAdmin && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (isAdmin) {
-                              try {
-                                const res = await deleteResultCard({ id: sc.id, password: '' }).unwrap();
-                                dispatch(pushToast({ message: res.message || 'Result Card moved to archive.' }));
-                              } catch (err) {
-                                dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Delete failed.' }));
-                              }
-                            } else {
-                              setDeleteCardTarget(sc);
-                              setDeleteCardPassword('');
-                            }
-                          }}
-                          title={isAdmin ? 'Delete (Admin Direct)' : 'Delete (Requires Principal Password)'}
-                          className="p-1.5 text-rose-600 hover:bg-rose-50 rounded"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {visibleSavedCards.length === 0 && (
-                <tr><td colSpan={8} className="py-8 text-center text-slate-400">No Result Cards saved yet. Open any student DMC and click &quot;Save Result Card&quot; or &quot;Print Report Card&quot;.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
 
       {/* Principal Password Modal for Deleting Saved Result Card */}
       <Modal open={Boolean(deleteCardTarget)} onClose={() => setDeleteCardTarget(null)} title="Principal Password Required to Delete Result Card" maxWidth="max-w-sm">
@@ -1015,11 +1669,11 @@ export default function ResultsScreen() {
             placeholder="Enter Principal Password"
             value={deleteCardPassword}
             onChange={(e) => setDeleteCardPassword(e.target.value)}
-            className="w-full px-3 py-2 border rounded-lg"
+            className="w-full px-3 py-2 border border-slate-200 rounded-xl"
           />
-          <div className="flex justify-end gap-2 pt-1">
-            <button type="button" onClick={() => setDeleteCardTarget(null)} className="px-4 py-2 bg-slate-100 rounded-lg">Cancel</button>
-            <button type="submit" disabled={deletingCardRecord} className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold">
+          <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-1">
+            <button type="button" onClick={() => setDeleteCardTarget(null)} className="px-4 py-2 bg-slate-100 rounded-xl font-semibold">Cancel</button>
+            <button type="submit" disabled={deletingCardRecord} className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-semibold">
               {deletingCardRecord ? 'Deleting...' : 'Delete & Archive'}
             </button>
           </div>
@@ -1038,11 +1692,11 @@ export default function ResultsScreen() {
             placeholder="Enter Principal Password"
             value={unlockPassword}
             onChange={(e) => setUnlockPassword(e.target.value)}
-            className="w-full px-3 py-2 border rounded-lg"
+            className="w-full px-3 py-2 border border-slate-200 rounded-xl"
           />
-          <div className="flex justify-end gap-2 pt-1">
-            <button type="button" onClick={() => setUnlockModal(false)} className="px-4 py-2 bg-slate-100 rounded-lg">Cancel</button>
-            <button type="submit" disabled={unlocking} className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-semibold">
+          <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-1">
+            <button type="button" onClick={() => setUnlockModal(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-semibold">Cancel</button>
+            <button type="submit" disabled={unlocking} className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold">
               {unlocking ? 'Unlocking...' : 'Unlock for 1h'}
             </button>
           </div>

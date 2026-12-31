@@ -419,8 +419,38 @@ export function getExamResults(req, res) {
       dmcStatus: !allUploaded ? 'Incomplete — Awaiting Subject Marks' : passedAll ? 'Pass' : 'Fail',
     };
   });
-  results.sort((a, b) => b.totalObtained - a.totalObtained);
-  results.forEach((r, idx) => { r.position = idx + 1; });
+  results.sort((a, b) => {
+    const aHas = a.subjectBreakdown.some((s) => s.uploaded);
+    const bHas = b.subjectBreakdown.some((s) => s.uploaded);
+    if (aHas !== bHas) return aHas ? -1 : 1;
+    if (aHas && bHas && b.totalObtained !== a.totalObtained) {
+      return b.totalObtained - a.totalObtained;
+    }
+    const aRoll = a.rollNo ?? 999999;
+    const bRoll = b.rollNo ?? 999999;
+    if (aRoll !== bRoll) return aRoll - bRoll;
+    return (a.studentName || '').localeCompare(b.studentName || '');
+  });
+
+  // Assign standard competition positions (ties share rank: 1, 1, 3...) only to students with marks
+  let lastScore = null;
+  let lastPosition = 0;
+  let rankedCount = 0;
+  for (const r of results) {
+    const hasUploaded = r.subjectBreakdown.some((s) => s.uploaded);
+    if (!hasUploaded) {
+      r.position = null;
+      continue;
+    }
+    rankedCount += 1;
+    if (lastScore !== null && r.totalObtained === lastScore) {
+      r.position = lastPosition;
+    } else {
+      r.position = rankedCount;
+      lastPosition = rankedCount;
+      lastScore = r.totalObtained;
+    }
+  }
 
   const enrichedSubjects = (exam.subjects || []).map((s) => ({
     ...s,
