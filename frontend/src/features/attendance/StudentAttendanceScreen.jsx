@@ -1200,7 +1200,7 @@ export default function StudentAttendanceScreen() {
 
       {/* TAB 2: ENHANCED MONTHLY REGISTER */}
       {tab === 'monthly' && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs print-sheet">
+        <div className={`bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs print-sheet ${monthlyView === 'matrix' ? 'print-landscape monthly-matrix-print' : ''}`}>
           {/* Print Header */}
           <div className="hidden print:flex items-start justify-between border-b border-slate-300 p-4 mb-2">
             <div>
@@ -1385,7 +1385,7 @@ export default function StudentAttendanceScreen() {
               <table className="w-full text-[11px]">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                   <tr>
-                    <th className="px-2 sm:px-3 py-2.5 text-left sticky left-0 bg-slate-50 z-10 min-w-[125px] sm:min-w-[165px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Student</th>
+                    <th className="matrix-student-col px-2 sm:px-3 py-2.5 text-left sticky left-0 bg-slate-50 z-10 min-w-[125px] sm:min-w-[165px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Student</th>
                     {monthDays.map((d) => (
                       <th
                         key={d.iso}
@@ -1396,7 +1396,7 @@ export default function StudentAttendanceScreen() {
                         {d.dayNum}
                       </th>
                     ))}
-                    <th className="px-3 py-2.5 text-right">%</th>
+                    <th className="matrix-pct-col px-3 py-2.5 text-right">%</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1409,7 +1409,7 @@ export default function StudentAttendanceScreen() {
                   ) : (
                     filteredMonthlyRows.map((r) => (
                       <tr key={r.studentId} className="hover:bg-slate-50/70">
-                        <td className="px-2 sm:px-3 py-2 sticky left-0 bg-white z-10 border-r border-slate-100 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
+                        <td className="matrix-student-col px-2 sm:px-3 py-2 sticky left-0 bg-white z-10 border-r border-slate-100 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
                           <div className="font-semibold text-slate-900 truncate max-w-[115px] sm:max-w-[150px]">{r.studentName}</div>
                           <div className="text-[10px] text-slate-400 font-mono">
                             {isTeacher ? `Roll #${r.rollNo ?? '—'}` : `${r.admissionNo} · Roll #${r.rollNo ?? '—'}`}
@@ -1446,7 +1446,7 @@ export default function StudentAttendanceScreen() {
                             </td>
                           );
                         })}
-                        <td className="px-3 py-2 text-right font-bold">
+                        <td className="matrix-pct-col px-3 py-2 text-right font-bold">
                           {r.total ? `${r.attendancePct}%` : '—'}
                         </td>
                       </tr>

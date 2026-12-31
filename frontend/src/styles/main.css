@@ -401,4 +401,54 @@
   .print-sheet td {
     border-color: #94a3b8 !important;
   }
+
+  /* Landscape named page for wide tables (e.g. Monthly Attendance Day Grid) */
+  @page monthly-landscape {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+  .print-landscape {
+    page: monthly-landscape;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  .print-landscape .overflow-x-auto,
+  .print-sheet .overflow-x-auto {
+    overflow: visible !important;
+  }
+  .monthly-matrix-print table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    font-size: 7.5px !important;
+  }
+  .monthly-matrix-print th,
+  .monthly-matrix-print td {
+    padding: 3px 1px !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    border: 0.5px solid #cbd5e1 !important;
+    text-align: center !important;
+    position: static !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    text-overflow: clip !important;
+    white-space: nowrap !important;
+  }
+  .monthly-matrix-print th.matrix-student-col,
+  .monthly-matrix-print td.matrix-student-col {
+    width: 145px !important;
+    text-align: left !important;
+    padding: 3px 5px !important;
+  }
+  .monthly-matrix-print th.matrix-pct-col,
+  .monthly-matrix-print td.matrix-pct-col {
+    width: 34px !important;
+    text-align: right !important;
+    padding: 3px 4px !important;
+  }
+  .monthly-matrix-print td.matrix-student-col .truncate {
+    max-width: 135px !important;
+  }
 }
