@@ -16,7 +16,6 @@ import {
 } from '../../services/smsApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { pushToast } from '../../components/ui/toastSlice.js';
-import PageHeader from '../../components/ui/PageHeader.jsx';
 import { compressImageFile, formatCNICInput, formatPakPhoneInput, getDocUrl, isImageDoc, karachiToday, ROLE_NAMES } from '../../utils/pkHelpers.js';
 
 const normText = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -114,36 +113,31 @@ export default function AdmissionScreen() {
   };
 
   const netFee = Math.max(0, (selectedClass?.monthlyFee || 0) - (Number(form.monthlyDiscount) || 0));
-  const inputCls = 'w-full px-3 py-2.5 sm:py-2 border border-slate-200 rounded-xl sm:rounded-lg bg-white text-slate-800 placeholder:text-slate-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none transition-all';
-  const selectCls = 'w-full px-2.5 sm:px-3 py-2.5 sm:py-2 border border-slate-200 rounded-xl sm:rounded-lg bg-white text-slate-800 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none transition-all';
+  const inputCls = 'w-full px-3 py-2.5 sm:py-2 border border-slate-200 rounded-xl bg-white text-slate-800 placeholder:text-slate-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none transition-all';
+  const selectCls = 'w-full px-2.5 sm:px-3 py-2.5 sm:py-2 border border-slate-200 rounded-xl bg-white text-slate-800 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none transition-all';
   const labelCls = 'block text-[11px] font-semibold text-slate-600 mb-1';
   const reqStar = <span className="text-rose-500 ml-0.5">*</span>;
 
   return (
-    <div>
-      {/* Compact mobile header */}
-      <div className="flex items-center justify-between gap-2 mb-3 no-print sm:hidden">
+    <div className="space-y-4">
+      {/* Compact responsive header */}
+      <div className="flex items-center justify-between gap-3 no-print">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-primary-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-primary-600/20">
             <GraduationCap className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900 truncate leading-tight">New Admission</h2>
-            <p className="text-[11px] text-slate-500 leading-tight">Register a new student</p>
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900 truncate leading-tight">New Student Admission</h1>
+            <p className="text-[11px] sm:text-xs text-slate-500 leading-tight hidden sm:block">Register student with class, guardian, CNIC &amp; documents</p>
           </div>
         </div>
         <button
           type="button"
           onClick={() => navigate('/students')}
-          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg"
+          className="shrink-0 h-9 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 shadow-sm cursor-pointer transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back
         </button>
-      </div>
-
-      {/* Full header on sm+ */}
-      <div className="hidden sm:block">
-        <PageHeader title="New Student Admission" subtitle="Register student with class, section, Pakistani guardian, CNIC, and address details" />
       </div>
 
       <form onSubmit={submit} className="space-y-4 sm:space-y-5 text-xs">
@@ -182,7 +176,51 @@ export default function AdmissionScreen() {
             )}
           </div>
 
-          <div className="p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="p-4 sm:p-5 space-y-4">
+            {/* Profile Photo Row — top, matching Add Staff */}
+            <div className="flex items-center gap-3.5 p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                {form.photoUrl ? (
+                  <img src={form.photoUrl} alt="Student face" className="w-full h-full object-cover" />
+                ) : (
+                  <Camera className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-slate-800">Profile Photo</div>
+                <div className="text-[10px] text-slate-400 mb-1.5">Passport-size JPG or PNG</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="h-7 px-2.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors">
+                    <Upload className="w-3 h-3" /> {uploadingPhoto ? 'Uploading…' : 'Choose'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingPhoto}
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!f) return;
+                        try {
+                          const prepared = await compressImageFile(f, 640);
+                          const res = await uploadFile({ file: prepared, category: 'students', prefix: 'std' }).unwrap();
+                          setForm((p) => ({ ...p, photoUrl: res.data.url }));
+                        } catch {
+                          /* global errorToastMiddleware surfaces error */
+                        }
+                      }}
+                    />
+                  </label>
+                  {form.photoUrl && (
+                    <button type="button" onClick={() => setForm((p) => ({ ...p, photoUrl: '' }))} className="text-rose-600 hover:underline font-semibold cursor-pointer">
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {/* Admission No */}
             <div className="col-span-2 sm:col-span-1">
               <label className={labelCls}>Admission No (Auto)</label>
@@ -311,9 +349,12 @@ export default function AdmissionScreen() {
             </div>
 
             {selectedClass && (
-              <div className="col-span-2 sm:hidden flex items-center justify-between px-3 py-2 rounded-xl bg-primary-50/70 border border-primary-100 text-[11px]">
-                <span className="text-slate-600 font-medium">Net Monthly Tuition</span>
-                <span className="font-bold text-primary-700 font-mono">Rs. {netFee.toLocaleString()}</span>
+              <div className="col-span-2 lg:col-span-4 flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100 text-[11px]">
+                <span className="text-emerald-800 font-medium">
+                  Net Monthly Tuition
+                  <span className="hidden sm:inline text-emerald-700/70"> (Max discount: Rs. {selectedClass.monthlyFee?.toLocaleString()})</span>
+                </span>
+                <span className="font-black text-emerald-800 font-mono text-sm tabular-nums">Rs. {netFee.toLocaleString()}</span>
               </div>
             )}
 
@@ -321,6 +362,7 @@ export default function AdmissionScreen() {
             <div className="col-span-2 sm:col-span-1">
               <label className={labelCls}>Previous School (Optional)</label>
               <input type="text" placeholder="Leave blank if first admission" value={form.previousSchool} onChange={(e) => setForm({ ...form, previousSchool: e.target.value })} className={inputCls} />
+            </div>
             </div>
           </div>
         </div>
@@ -366,116 +408,70 @@ export default function AdmissionScreen() {
           </div>
         </div>
 
-        {/* Section 3: Student Photo & Documents (Emerald accent) */}
+        {/* Section 3: Documents & Certificates */}
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-          <div className="flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 bg-emerald-50/80 border-b border-emerald-100">
-            <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-              <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </span>
-            <h3 className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-emerald-900">Student Photo &amp; Documents</h3>
+          <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-2.5 sm:py-3 bg-slate-50 border-b border-slate-200/80">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-700 text-white flex items-center justify-center shrink-0">
+                <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              </span>
+              <h3 className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-700 truncate">Documents &amp; Certificates</h3>
+            </div>
+            <label className="shrink-0 h-7 px-2.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors">
+              <Upload className="w-3 h-3" /> {uploadingDocs ? 'Uploading…' : 'Add'}
+              <input
+                type="file"
+                accept="image/*,.pdf"
+                multiple
+                disabled={uploadingDocs}
+                className="hidden"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files || []);
+                  e.target.value = '';
+                  if (!files.length) return;
+                  try {
+                    const prepared = await Promise.all(files.map((f) => compressImageFile(f, 1000)));
+                    const res = await uploadFiles({ files: prepared, category: 'students', prefix: 'sdoc' }).unwrap();
+                    const added = (res.data || []).map((saved) => ({
+                      id: `sdoc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                      name: saved.originalName || saved.fileName,
+                      url: saved.url,
+                      mimeType: saved.mimeType,
+                      size: saved.size,
+                    }));
+                    setForm((p) => ({ ...p, documents: [...(p.documents || []), ...added] }));
+                  } catch {
+                    /* global errorToastMiddleware surfaces error */
+                  }
+                }}
+              />
+            </label>
           </div>
 
-          <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-            <div className="flex items-center gap-3.5 p-3.5 bg-primary-50/40 border border-dashed border-primary-300 rounded-xl">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white border-2 border-primary-200 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
-                {form.photoUrl ? (
-                  <img src={form.photoUrl} alt="Student face" className="w-full h-full object-cover" />
-                ) : (
-                  <Camera className="w-5 h-5 sm:w-6 sm:h-6 text-primary-500" />
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="font-semibold text-slate-800">Student Face Photo</div>
-                <div className="text-[11px] text-slate-500 mb-2">Passport-size JPG or PNG.</div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors shadow-sm">
-                    <Upload className="w-3.5 h-3.5" /> {uploadingPhoto ? 'Uploading...' : 'Choose Photo'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={uploadingPhoto}
-                      className="hidden"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!f) return;
-                        try {
-                          const prepared = await compressImageFile(f, 640);
-                          const res = await uploadFile({ file: prepared, category: 'students', prefix: 'std' }).unwrap();
-                          setForm((p) => ({ ...p, photoUrl: res.data.url }));
-                        } catch {
-                          /* global errorToastMiddleware surfaces error */
-                        }
-                      }}
-                    />
-                  </label>
-                  {form.photoUrl && (
-                    <button type="button" onClick={() => setForm((p) => ({ ...p, photoUrl: '' }))} className="text-rose-600 hover:underline font-semibold">
-                      Remove
+          <div className="p-4 sm:p-5">
+            {(form.documents || []).length === 0 ? (
+              <p className="text-[11px] text-slate-400 text-center py-2">Optional — upload B-Form, Birth Certificate, or Previous Result / SLC (JPG, PNG, PDF).</p>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {form.documents.map((doc) => (
+                  <div key={doc.id} className="relative border border-slate-200 rounded-xl bg-slate-50 p-1.5 text-center">
+                    {isImageDoc(doc) ? (
+                      <img src={getDocUrl(doc)} alt={doc.name} className="w-full h-14 object-cover rounded-lg" />
+                    ) : (
+                      <div className="w-full h-14 flex items-center justify-center bg-slate-100 rounded-lg"><FileText className="w-5 h-5 text-slate-500" /></div>
+                    )}
+                    <div className="text-[9px] truncate mt-1 text-slate-600">{doc.name}</div>
+                    <button
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, documents: p.documents.filter((d) => d.id !== doc.id) }))}
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs shadow-sm cursor-pointer"
+                    >
+                      ×
                     </button>
-                  )}
-                </div>
+                  </div>
+                ))}
               </div>
-            </div>
-
-            <div className="p-3.5 bg-emerald-50/40 border border-dashed border-emerald-300 rounded-xl space-y-2.5">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-semibold text-slate-800">Documents</div>
-                  <div className="text-[11px] text-slate-500">B-Form, Birth Cert, Previous Result / SLC</div>
-                </div>
-                <label className="self-start sm:self-auto shrink-0 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors shadow-sm">
-                  <Upload className="w-3.5 h-3.5" /> {uploadingDocs ? 'Uploading...' : 'Add Files'}
-                  <input
-                    type="file"
-                    accept="image/*,.pdf"
-                    multiple
-                    disabled={uploadingDocs}
-                    className="hidden"
-                    onChange={async (e) => {
-                      const files = Array.from(e.target.files || []);
-                      e.target.value = '';
-                      if (!files.length) return;
-                      try {
-                        const prepared = await Promise.all(files.map((f) => compressImageFile(f, 1000)));
-                        const res = await uploadFiles({ files: prepared, category: 'students', prefix: 'sdoc' }).unwrap();
-                        const added = (res.data || []).map((saved) => ({
-                          id: `sdoc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                          name: saved.originalName || saved.fileName,
-                          url: saved.url,
-                          mimeType: saved.mimeType,
-                          size: saved.size,
-                        }));
-                        setForm((p) => ({ ...p, documents: [...(p.documents || []), ...added] }));
-                      } catch {
-                        /* global errorToastMiddleware surfaces error */
-                      }
-                    }}
-                  />
-                </label>
-              </div>
-              {(form.documents || []).length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {form.documents.map((doc) => (
-                    <div key={doc.id} className="relative w-16 border border-emerald-200 sm:border-slate-200 rounded-lg bg-white p-1 text-center shadow-sm">
-                      {isImageDoc(doc) ? (
-                        <img src={getDocUrl(doc)} alt={doc.name} className="w-full h-10 object-cover rounded" />
-                      ) : (
-                        <div className="w-full h-10 flex items-center justify-center bg-slate-100 rounded"><FileText className="w-4 h-4 text-slate-500" /></div>
-                      )}
-                      <div className="text-[9px] truncate mt-0.5 text-slate-600">{doc.name}</div>
-                      <button
-                        type="button"
-                        onClick={() => setForm((p) => ({ ...p, documents: p.documents.filter((d) => d.id !== doc.id) }))}
-                        className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px]"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            )}
           </div>
         </div>
 
