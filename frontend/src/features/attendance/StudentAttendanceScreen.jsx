@@ -462,66 +462,174 @@ export default function StudentAttendanceScreen() {
   const leaveSlipDraft = leaveSlipStudent ? draft[leaveSlipStudent.id] : null;
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title="Student Attendance"
-        subtitle={
-          isTeacher
-            ? 'Mark daily attendance, view monthly registers, and notify parents for your assigned class'
-            : user?.role === ROLE_NAMES.STAFF
-            ? 'View and print daily attendance lists and monthly attendance summaries'
-            : 'Mark daily attendance, review past dates, print registers, and notify guardians'
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={tab === 'monthly' ? exportMonthly : exportDaily}
-              disabled={tab === 'monthly' ? !filteredMonthlyRows.length : !filteredStudents.length}
-              className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <Download className="w-3.5 h-3.5" /> Export Register
-            </button>
-          </div>
-        }
-      />
-
-      {/* Mode Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 w-full sm:w-auto shadow-sm">
+    <div className="space-y-3.5 sm:space-y-4">
+      {/* Compact Header — matches Staff & Admission screens */}
+      <div className="flex items-center justify-between gap-2.5 no-print">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight truncate">Student Attendance</h1>
+          <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">
+            {isTeacher
+              ? 'Mark daily attendance, view monthly registers, and notify parents for your assigned class'
+              : user?.role === ROLE_NAMES.STAFF
+              ? 'View and print daily attendance lists and monthly attendance summaries'
+              : 'Mark daily attendance, review past dates, print registers, and notify guardians'}
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => setTab('daily')}
-            className={`px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-              tab === 'daily' ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
-            }`}
+            onClick={tab === 'monthly' ? exportMonthly : exportDaily}
+            disabled={tab === 'monthly' ? !filteredMonthlyRows.length : !filteredStudents.length}
+            title="Export Register"
+            aria-label="Export Register"
+            className="h-9 px-2.5 sm:px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors"
           >
-            <UserCheck className="w-3.5 h-3.5" /> Daily Attendance
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Export</span>
           </button>
           <button
             type="button"
-            onClick={() => setTab('monthly')}
-            className={`px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-              tab === 'monthly' ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
-            }`}
+            onClick={() => window.print()}
+            title={tab === 'monthly' ? 'Print Summary' : 'Print List'}
+            aria-label={tab === 'monthly' ? 'Print Summary' : 'Print List'}
+            className="h-9 px-2.5 sm:px-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors"
           >
-            <CalendarDays className="w-3.5 h-3.5" /> Monthly Register
+            <Printer className="w-3.5 h-3.5 shrink-0" />
+            <span>Print</span>
           </button>
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3 sm:p-3.5 space-y-2.5 sm:space-y-3 no-print">
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-wrap lg:items-end gap-2.5 sm:gap-3">
+      {/* Mode Tabs */}
+      <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 w-full sm:w-auto shadow-sm no-print">
+        <button
+          type="button"
+          onClick={() => setTab('daily')}
+          className={`px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+            tab === 'daily' ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          <UserCheck className="w-3.5 h-3.5" /> Daily Attendance
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('monthly')}
+          className={`px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+            tab === 'monthly' ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          <CalendarDays className="w-3.5 h-3.5" /> Monthly Register
+        </button>
+      </div>
+
+      {/* Past-Date Read-Only Warning */}
+      {tab === 'daily' && isPastDateBlocked && (
+        <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 no-print">
+          Viewing past attendance ({formatPKDate(date)}) in read-only mode. Only Principal or School Admin can edit past dates.
+        </div>
+      )}
+
+      {/* Sleek Hero KPI Card (Daily Tab — matches Dashboard & StaffScreen) */}
+      {tab === 'daily' && (
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0a6560] via-[#0d8a8e] to-[#0a7a7e] text-white shadow-lg no-print">
+          <div className="pointer-events-none absolute -top-16 -right-16 w-52 h-52 rounded-full bg-white/10 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 -left-16 w-56 h-56 rounded-full bg-teal-200/10 blur-3xl" />
+
+          <div className="relative px-4 pt-4 pb-3 sm:px-5 sm:pt-5 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase text-white/65">
+                {selectedClassObj?.name || 'Class'}{section ? ` · Sec ${section}` : ''} · {formatPKDate(date)}
+              </p>
+              <div className="flex items-baseline gap-2.5 mt-1">
+                <span className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none">{summary.pct}%</span>
+                <span className="text-xs font-semibold text-white/85 whitespace-nowrap">{summary.attending} / {summary.total} present</span>
+              </div>
+            </div>
+            <div className="shrink-0">
+              {attFetching ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 border border-white/15 text-[10px] font-semibold text-white">
+                  Loading...
+                </span>
+              ) : hasSavedForDate ? (
+                summary.unsavedCount > 0 ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/25 border border-amber-300/40 text-[10px] font-bold text-amber-100 whitespace-nowrap">
+                    {summary.unsavedCount} unsaved
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-400/25 border border-emerald-300/35 text-[10px] font-bold text-emerald-50 whitespace-nowrap">
+                    <Check className="w-3 h-3" /> Saved
+                  </span>
+                )
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[10px] font-semibold text-white/95 whitespace-nowrap">
+                  Not Marked
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="relative mx-4 sm:mx-5 border-t border-white/10" />
+
+          <div className="relative grid grid-cols-4 divide-x divide-white/10">
+            <button
+              type="button"
+              onClick={() => setStatusFilter('ALL')}
+              className={`text-left px-3 py-2.5 sm:px-4 sm:py-3 transition-colors cursor-pointer ${
+                statusFilter === 'ALL' ? 'bg-white/15' : 'hover:bg-white/5'
+              }`}
+            >
+              <div className="text-[10px] font-semibold text-white/65 uppercase tracking-wide">Total</div>
+              <div className="text-base sm:text-lg font-bold tabular-nums leading-tight mt-0.5">{summary.total}</div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleStatusFilter('PRESENT_GROUP')}
+              className={`text-left px-3 py-2.5 sm:px-4 sm:py-3 transition-colors cursor-pointer ${
+                statusFilter === 'PRESENT_GROUP' ? 'bg-white/15' : 'hover:bg-white/5'
+              }`}
+            >
+              <div className="text-[10px] font-semibold text-emerald-200 uppercase tracking-wide">Present</div>
+              <div className="text-base sm:text-lg font-bold tabular-nums leading-tight mt-0.5">{summary.attending}</div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleStatusFilter('Absent')}
+              className={`text-left px-3 py-2.5 sm:px-4 sm:py-3 transition-colors cursor-pointer ${
+                statusFilter === 'Absent' ? 'bg-white/15' : 'hover:bg-white/5'
+              }`}
+            >
+              <div className="text-[10px] font-semibold text-rose-200 uppercase tracking-wide">Absent</div>
+              <div className="text-base sm:text-lg font-bold tabular-nums leading-tight mt-0.5">{summary.Absent}</div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleStatusFilter('Leave')}
+              className={`text-left px-3 py-2.5 sm:px-4 sm:py-3 transition-colors cursor-pointer ${
+                statusFilter === 'Leave' ? 'bg-white/15' : 'hover:bg-white/5'
+              }`}
+            >
+              <div className="text-[10px] font-semibold text-amber-200 uppercase tracking-wide">Leave</div>
+              <div className="text-base sm:text-lg font-bold tabular-nums leading-tight mt-0.5">{summary.Leave}</div>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Compact Filter & Search Bar */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5 no-print">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-wrap lg:items-end gap-2 sm:gap-2.5">
           <div className="min-w-0">
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Class</label>
+            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Class</label>
             <select
               value={classId}
               onChange={(e) => {
                 setClassId(e.target.value);
                 setSection('');
               }}
-              className="w-full lg:w-auto lg:min-w-[135px] px-2.5 sm:px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium bg-white"
+              className="w-full lg:w-auto lg:min-w-[135px] px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
             >
               {teacherClasses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -532,11 +640,11 @@ export default function StudentAttendanceScreen() {
           </div>
 
           <div className="min-w-0">
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Section</label>
+            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Section</label>
             <select
               value={section}
               onChange={(e) => setSection(e.target.value)}
-              className="w-full lg:w-auto lg:min-w-[120px] px-2.5 sm:px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium bg-white"
+              className="w-full lg:w-auto lg:min-w-[120px] px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
             >
               <option value="">All Sections</option>
               {sections.map((sec) => (
@@ -549,259 +657,78 @@ export default function StudentAttendanceScreen() {
 
           {tab === 'daily' ? (
             <div className="col-span-2 sm:col-span-1 min-w-0">
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Date (PKT)</label>
+              <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Date (PKT)</label>
               <input
                 type="date"
                 value={date}
                 max={today}
                 onChange={(e) => handleDateChange(e.target.value)}
-                className="w-full lg:w-auto px-2.5 sm:px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium bg-white"
+                className="w-full lg:w-auto px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
               />
             </div>
           ) : (
             <div className="col-span-2 sm:col-span-1 min-w-0">
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Month</label>
+              <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Month</label>
               <input
                 type="month"
                 value={month}
                 max={currentMonth}
                 onChange={(e) => handleMonthChange(e.target.value)}
-                className="w-full lg:w-auto px-2.5 sm:px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium bg-white"
+                className="w-full lg:w-auto px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
               />
             </div>
           )}
 
           <div className="col-span-2 sm:col-span-1 lg:flex-1 lg:min-w-[200px] min-w-0">
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Search Student</label>
+            <label className="hidden sm:block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Search</label>
             <SearchInput
               value={search}
               onChange={setSearch}
-              placeholder={isTeacher ? 'Name, roll no, father...' : 'Name, roll, adm no...'}
+              placeholder={isTeacher ? 'Search name, roll no, father...' : 'Search name, roll, adm no...'}
             />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-          <div className="flex flex-wrap items-center gap-2">
-            {tab === 'monthly' && (
-              <>
-                <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden bg-white">
-                  <button
-                    type="button"
-                    onClick={() => setMonthlyView('summary')}
-                    className={`px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-semibold flex items-center gap-1 ${
-                      monthlyView === 'summary' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <List className="w-3.5 h-3.5" /> Summary
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMonthlyView('matrix')}
-                    className={`px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-semibold flex items-center gap-1 border-l border-slate-200 ${
-                      monthlyView === 'matrix' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" /> Day Grid
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setLowAttOnly((v) => !v)}
-                  className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-colors ${
-                    lowAttOnly
-                      ? 'bg-rose-50 text-rose-700 border-rose-200'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  <AlertTriangle className="w-3.5 h-3.5" /> Below 75%
-                </button>
-              </>
-            )}
-            {tab === 'daily' && (
-              <span className="text-[11px] text-slate-500">
-                {selectedClassObj?.name || 'Class'}{section ? ` · Sec ${section}` : ''} · {formatPKDate(date)}
-              </span>
-            )}
+        {tab === 'monthly' && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <div className="inline-flex rounded-xl border border-slate-200 overflow-hidden bg-white">
+              <button
+                type="button"
+                onClick={() => setMonthlyView('summary')}
+                className={`px-3 py-1.5 text-xs font-semibold flex items-center gap-1 ${
+                  monthlyView === 'summary' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" /> Summary
+              </button>
+              <button
+                type="button"
+                onClick={() => setMonthlyView('matrix')}
+                className={`px-3 py-1.5 text-xs font-semibold flex items-center gap-1 border-l border-slate-200 ${
+                  monthlyView === 'matrix' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" /> Day Grid
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLowAttOnly((v) => !v)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition-colors ${
+                lowAttOnly
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5" /> Below 75%
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="ml-auto px-3 sm:px-3.5 py-1.5 sm:py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
-          >
-            <Printer className="w-3.5 h-3.5" /> {tab === 'monthly' ? 'Print Summary' : 'Print List'}
-          </button>
-        </div>
+        )}
       </div>
-
-      {/* Status Notices */}
-      {tab === 'daily' && isPastDateBlocked && (
-        <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 no-print">
-          Viewing past attendance ({formatPKDate(date)}) in read-only mode. Only Principal or School Admin can edit past dates.
-        </div>
-      )}
-
-      {tab === 'daily' && (
-        attFetching ? (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-500 no-print">
-            Loading attendance records for {formatPKDate(date)}...
-          </div>
-        ) : hasSavedForDate ? (
-          <div className="bg-primary-50/70 border border-primary-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-primary-900 no-print">
-            <div className="flex items-center gap-2 font-medium">
-              <Clock className="w-4 h-4 text-primary-600 shrink-0" />
-              <span>
-                <strong>{formatPKDateFriendly(date)}</strong> — Last saved{' '}
-                <strong className="font-mono">{savedRows[0]?.markedAt || 'on server'}</strong>
-                {savedRows[0]?.markedByName ? (
-                  <>
-                    {' '}
-                    by <strong>{savedRows[0].markedByName}</strong>
-                  </>
-                ) : null}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-[11px]">
-              <span className="font-semibold text-primary-800">{savedRows.length} saved record(s)</span>
-              {summary.unsavedCount > 0 && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 whitespace-nowrap">
-                  {summary.unsavedCount} unsaved change(s)
-                </span>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2.5 text-xs text-slate-700 no-print">
-            <div className="flex items-start sm:items-center gap-2 min-w-0">
-              <CalendarDays className="w-4 h-4 text-slate-400 shrink-0 mt-0.5 sm:mt-0" />
-              <span className="leading-snug">
-                No attendance saved for <strong>{formatPKDateFriendly(date)}</strong> yet.
-                {canMark && !isPastDateBlocked ? ' Mark statuses below and tap Save.' : ''}
-              </span>
-            </div>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap shrink-0">
-              Not Marked
-            </span>
-          </div>
-        )
-      )}
 
       {/* TAB 1: DAILY ATTENDANCE */}
       {tab === 'daily' && (
         <>
-          {/* Interactive Summary Ring + Clickable Filter Cards (Screen Only) */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-center shadow-sm no-print">
-            <div className="lg:col-span-3 flex items-center gap-3.5 lg:border-r lg:border-slate-100 lg:pr-3">
-              <div className="relative w-16 h-16 shrink-0">
-                <svg viewBox="0 0 72 72" className="w-16 h-16 -rotate-90">
-                  <circle cx="36" cy="36" r="29" fill="none" stroke="#f1f5f9" strokeWidth="6" />
-                  <circle
-                    cx="36"
-                    cy="36"
-                    r="29"
-                    fill="none"
-                    stroke="#11999D"
-                    strokeWidth="6"
-                    strokeLinecap="round"
-                    strokeDasharray={`${(summary.pct / 100) * (2 * Math.PI * 29)} ${2 * Math.PI * 29}`}
-                    style={{ transition: 'stroke-dasharray 0.4s ease' }}
-                  />
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-xs font-bold text-slate-900 leading-none">{summary.pct}%</span>
-                  <span className="text-[8px] text-slate-400 mt-0.5 leading-none">Present</span>
-                </div>
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-slate-900">Attendance Rate</div>
-                <div className="text-[11px] font-semibold text-primary-700 mt-0.5">
-                  {summary.attending} / {summary.total} Present
-                </div>
-                <div className="text-[10px] text-slate-400 truncate mt-0.5">
-                  {selectedClassObj?.name || 'Class'} {section ? `· Sec ${section}` : `· ${sections.length} Sec`} ·{' '}
-                  {formatPKDate(date)}
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-9 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setStatusFilter('ALL')}
-                className={`text-left rounded-xl border p-2.5 flex items-center gap-2.5 transition-all ${
-                  statusFilter === 'ALL'
-                    ? 'bg-slate-50 border-slate-400 ring-2 ring-slate-200'
-                    : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <Users className="w-4 h-4 text-slate-500 shrink-0" />
-                <div>
-                  <div className="text-[11px] text-slate-500 font-medium">Total Active</div>
-                  <div className="text-base font-bold text-slate-900 leading-tight">{summary.total}</div>
-                  <div className="text-[10px] text-slate-400">{sections.length} section(s)</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleStatusFilter('PRESENT_GROUP')}
-                className={`text-left rounded-xl border p-2.5 flex items-center gap-2.5 transition-all ${
-                  statusFilter === 'PRESENT_GROUP'
-                    ? 'bg-emerald-50 border-emerald-400 ring-2 ring-emerald-200'
-                    : 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-300'
-                }`}
-              >
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <div>
-                  <div className="text-[11px] text-emerald-700 font-medium">Present & Late</div>
-                  <div className="text-base font-bold text-emerald-900 leading-tight">{summary.attending}</div>
-                  <div className="text-[10px] text-emerald-700">
-                    {summary.Present} On Time · {summary.Late} Late
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleStatusFilter('Absent')}
-                className={`text-left rounded-xl border p-2.5 flex items-center gap-2.5 transition-all ${
-                  statusFilter === 'Absent'
-                    ? 'bg-rose-50 border-rose-400 ring-2 ring-rose-200'
-                    : 'bg-rose-50/60 border-rose-200 hover:border-rose-300'
-                }`}
-              >
-                <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                <div>
-                  <div className="text-[11px] text-rose-700 font-medium">Absent</div>
-                  <div className="text-base font-bold text-rose-900 leading-tight">{summary.Absent}</div>
-                  <div className="text-[10px] text-rose-600">
-                    {summary.Absent === 0
-                      ? 'Zero absentees'
-                      : summary.pendingSmsCount > 0
-                      ? `${summary.pendingSmsCount} SMS pending`
-                      : 'All parents notified'}
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleStatusFilter('Leave')}
-                className={`text-left rounded-xl border p-2.5 flex items-center gap-2.5 transition-all ${
-                  statusFilter === 'Leave'
-                    ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-200'
-                    : 'bg-amber-50/60 border-amber-200 hover:border-amber-300'
-                }`}
-              >
-                <CalendarDays className="w-4 h-4 text-amber-600 shrink-0" />
-                <div>
-                  <div className="text-[11px] text-amber-800 font-medium">On Leave</div>
-                  <div className="text-base font-bold text-amber-900 leading-tight">{summary.Leave}</div>
-                  <div className="text-[10px] text-amber-700">Medical / Casual</div>
-                </div>
-              </button>
-            </div>
-          </div>
 
           {/* Quick Status Filter Pills + Daily Marking Actions */}
           <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:px-3.5 sm:py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 shadow-sm no-print">
