@@ -488,11 +488,11 @@ export default function StudentAttendanceScreen() {
 
       {/* Mode Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-        <div className="inline-flex flex-wrap items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 w-full sm:w-auto shadow-sm">
           <button
             type="button"
             onClick={() => setTab('daily')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            className={`px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
               tab === 'daily' ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
@@ -501,7 +501,7 @@ export default function StudentAttendanceScreen() {
           <button
             type="button"
             onClick={() => setTab('monthly')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            className={`px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
               tab === 'monthly' ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
@@ -664,20 +664,24 @@ export default function StudentAttendanceScreen() {
             <div className="flex items-center gap-2 text-[11px]">
               <span className="font-semibold text-primary-800">{savedRows.length} saved record(s)</span>
               {summary.unsavedCount > 0 && (
-                <Badge variant="amber">{summary.unsavedCount} unsaved change(s)</Badge>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 whitespace-nowrap">
+                  {summary.unsavedCount} unsaved change(s)
+                </span>
               )}
             </div>
           </div>
         ) : (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 no-print">
-            <div className="flex items-center gap-2">
-              <CalendarDays className="w-4 h-4 text-slate-400 shrink-0" />
-              <span>
-                No attendance has been saved for <strong>{formatPKDateFriendly(date)}</strong> yet.
-                {canMark && !isPastDateBlocked ? ' Mark statuses below and click Save Attendance.' : ''}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2.5 text-xs text-slate-700 no-print">
+            <div className="flex items-start sm:items-center gap-2 min-w-0">
+              <CalendarDays className="w-4 h-4 text-slate-400 shrink-0 mt-0.5 sm:mt-0" />
+              <span className="leading-snug">
+                No attendance saved for <strong>{formatPKDateFriendly(date)}</strong> yet.
+                {canMark && !isPastDateBlocked ? ' Mark statuses below and tap Save.' : ''}
               </span>
             </div>
-            <Badge variant="slate">Not Marked</Badge>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap shrink-0">
+              Not Marked
+            </span>
           </div>
         )
       )}
@@ -686,26 +690,26 @@ export default function StudentAttendanceScreen() {
       {tab === 'daily' && (
         <>
           {/* Interactive Summary Ring + Clickable Filter Cards (Screen Only) */}
-          <div className="bg-white rounded-xl border border-slate-200 p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center no-print">
-            <div className="lg:col-span-3 flex items-center gap-3 lg:border-r lg:border-slate-100 pr-2">
-              <div className="relative w-14 h-14 shrink-0">
-                <svg viewBox="0 0 64 64" className="w-14 h-14 -rotate-90">
-                  <circle cx="32" cy="32" r="26" fill="none" stroke="#f1f5f9" strokeWidth="6" />
+          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-center shadow-sm no-print">
+            <div className="lg:col-span-3 flex items-center gap-3.5 lg:border-r lg:border-slate-100 lg:pr-3">
+              <div className="relative w-16 h-16 shrink-0">
+                <svg viewBox="0 0 72 72" className="w-16 h-16 -rotate-90">
+                  <circle cx="36" cy="36" r="29" fill="none" stroke="#f1f5f9" strokeWidth="6" />
                   <circle
-                    cx="32"
-                    cy="32"
-                    r="26"
+                    cx="36"
+                    cy="36"
+                    r="29"
                     fill="none"
                     stroke="#11999D"
                     strokeWidth="6"
                     strokeLinecap="round"
-                    strokeDasharray={`${(summary.pct / 100) * (2 * Math.PI * 26)} ${2 * Math.PI * 26}`}
+                    strokeDasharray={`${(summary.pct / 100) * (2 * Math.PI * 29)} ${2 * Math.PI * 29}`}
                     style={{ transition: 'stroke-dasharray 0.4s ease' }}
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-[11px] font-bold text-slate-900 leading-none">{summary.pct}%</span>
-                  <span className="text-[8px] text-slate-400 mt-0.5">Attending</span>
+                  <span className="text-xs font-bold text-slate-900 leading-none">{summary.pct}%</span>
+                  <span className="text-[8px] text-slate-400 mt-0.5 leading-none">Present</span>
                 </div>
               </div>
               <div className="min-w-0">
@@ -800,9 +804,9 @@ export default function StudentAttendanceScreen() {
           </div>
 
           {/* Quick Status Filter Pills + Daily Marking Actions */}
-          <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 no-print">
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-slate-400 font-semibold mr-1">Filter:</span>
+          <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:px-3.5 sm:py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 shadow-sm no-print">
+            <div className="flex items-center gap-1.5 text-[11px] overflow-x-auto hide-scroll pb-0.5 lg:pb-0">
+              <span className="text-slate-400 font-semibold mr-0.5 shrink-0">Filter:</span>
               {[
                 { id: 'ALL', label: `All (${summary.total})` },
                 { id: 'Present', label: `Present (${summary.Present})` },
@@ -814,9 +818,9 @@ export default function StudentAttendanceScreen() {
                   key={pill.id}
                   type="button"
                   onClick={() => setStatusFilter(pill.id)}
-                  className={`px-2.5 py-1 rounded-full font-semibold border transition-colors ${
+                  className={`px-2.5 py-1.5 sm:py-1 rounded-full font-semibold border transition-colors whitespace-nowrap shrink-0 ${
                     statusFilter === pill.id
-                      ? 'bg-primary-600 text-white border-primary-600'
+                      ? 'bg-primary-600 text-white border-primary-600 shadow-xs'
                       : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
@@ -826,33 +830,33 @@ export default function StudentAttendanceScreen() {
             </div>
 
             {canMark && !isPastDateBlocked && (
-              <div className="flex flex-wrap items-center gap-2 ml-auto">
+              <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
                 <button
                   type="button"
                   onClick={markAllPresent}
                   disabled={!students.length}
-                  className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                  className="flex-1 sm:flex-none h-9 sm:h-8 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl sm:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
                 >
-                  <UserCheck className="w-3.5 h-3.5" /> Mark All Present
+                  <UserCheck className="w-3.5 h-3.5 shrink-0" /> Mark All Present
                 </button>
                 {summary.Absent > 0 && (
                   <button
                     type="button"
                     disabled={sendingBulkAlert}
                     onClick={handleBulkAbsentAlert}
-                    className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                    className="flex-1 sm:flex-none h-9 sm:h-8 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl sm:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
                   >
-                    <Bell className="w-3.5 h-3.5" />
-                    {sendingBulkAlert ? 'Sending...' : `Send Absent SMS (${summary.Absent})`}
+                    <Bell className="w-3.5 h-3.5 shrink-0" />
+                    {sendingBulkAlert ? 'Sending...' : `Absent SMS (${summary.Absent})`}
                   </button>
                 )}
                 <button
                   type="button"
                   disabled={saving || !students.length}
                   onClick={handleSave}
-                  className="px-3.5 py-1.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                  className="flex-1 sm:flex-none h-9 sm:h-8 px-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl sm:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50 whitespace-nowrap"
                 >
-                  <Save className="w-3.5 h-3.5" />
+                  <Save className="w-3.5 h-3.5 shrink-0" />
                   {saving ? 'Saving...' : 'Save Attendance'}
                   {summary.unsavedCount > 0 && (
                     <span className="ml-0.5 px-1.5 py-0.5 bg-white/20 rounded-full text-[10px] font-bold">
@@ -864,9 +868,141 @@ export default function StudentAttendanceScreen() {
             )}
           </div>
 
-          {/* Compact Single-Screen Daily Attendance Table (Screen Only) */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm no-print">
-            <div className="overflow-x-auto">
+          {/* Daily Attendance: Mobile Touch Cards + Desktop Table (Screen Only) */}
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm no-print">
+            {/* Mobile / Small Tablet Cards — all status buttons immediately visible without sideways scrolling */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {visibleStudents.length === 0 ? (
+                <div className="px-4 py-10 text-center text-slate-400 text-xs">
+                  {students.length === 0
+                    ? 'No active students found in this class/section.'
+                    : 'No students match your current search or status filter.'}
+                </div>
+              ) : (
+                visibleStudents.map((s) => {
+                  const rec = draft[s.id] || { status: 'Present', remarks: '' };
+                  const saved = savedMap.get(s.id);
+                  const isModified =
+                    !saved ||
+                    saved.status !== rec.status ||
+                    (saved.remarks || '') !== (rec.remarks || '');
+                  const quickList = QUICK_REMARKS[rec.status] || [];
+                  const isRowSending = sendingRowId === s.id;
+
+                  return (
+                    <div key={s.id} className="p-3.5 space-y-2.5">
+                      {/* Student identity row */}
+                      <div className="flex items-start gap-2.5">
+                        <StudentAvatar student={s} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-sm font-bold text-slate-900 truncate">{s.name}</span>
+                            {saved && !isModified && (
+                              <span className="text-[9px] px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded-full font-semibold shrink-0">
+                                Saved
+                              </span>
+                            )}
+                            {saved && isModified && (
+                              <span className="text-[9px] px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded-full font-semibold shrink-0">
+                                Edited
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
+                            {!isTeacher && <span className="font-mono font-semibold text-primary-700">{s.admissionNo}</span>}
+                            <span className="font-mono font-semibold text-slate-700">Roll #{s.rollNo ?? '—'}</span>
+                            <span className="text-slate-300">·</span>
+                            <span>Sec {s.section}</span>
+                            {s.fatherName && (
+                              <>
+                                <span className="text-slate-300">·</span>
+                                <span className="truncate max-w-[140px]">{s.fatherName}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Full-width 4-button status selector */}
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {STATUS_OPTIONS.map((opt) => {
+                          const active = rec.status === opt.code;
+                          return (
+                            <button
+                              key={opt.code}
+                              type="button"
+                              disabled={!canMark || isPastDateBlocked}
+                              onClick={() => setStudentStatus(s.id, opt.code)}
+                              className={`min-h-[38px] px-1 rounded-xl border text-[11px] font-bold transition-all active:scale-95 disabled:opacity-60 ${
+                                active ? opt.active + ' shadow-xs' : opt.idle
+                              }`}
+                            >
+                              {opt.code}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Remarks + SMS / Leave Slip action */}
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          list={`rem_mob_${s.id}`}
+                          disabled={!canMark || isPastDateBlocked}
+                          placeholder={quickList[0] || 'Optional remark...'}
+                          value={rec.remarks}
+                          onChange={(e) => updateStudentRemarks(s.id, e.target.value)}
+                          className="flex-1 min-w-0 px-2.5 py-2 border border-slate-200 rounded-xl text-[11px] bg-slate-50/70 focus:bg-white disabled:bg-slate-50"
+                        />
+                        <datalist id={`rem_mob_${s.id}`}>
+                          {quickList.map((txt) => (
+                            <option key={txt} value={txt} />
+                          ))}
+                        </datalist>
+                        {rec.status === 'Leave' ? (
+                          <button
+                            type="button"
+                            onClick={() => setLeaveSlipStudent(s)}
+                            className="h-[34px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
+                          >
+                            <FileText className="w-3.5 h-3.5" /> Slip
+                          </button>
+                        ) : rec.status === 'Absent' ? (
+                          <button
+                            type="button"
+                            disabled={isRowSending || (!saved && (!canMark || isPastDateBlocked))}
+                            onClick={() => handleRowSmsAlert(s, 'Absent')}
+                            className={`h-[34px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap ${
+                              saved?.alertSent
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                            }`}
+                          >
+                            {saved?.alertSent ? <><Check className="w-3 h-3" /> Sent</> : <><MessageSquare className="w-3 h-3" /> {isRowSending ? '...' : 'SMS'}</>}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isRowSending || (!saved && (!canMark || isPastDateBlocked))}
+                            onClick={() => handleRowSmsAlert(s, rec.status)}
+                            className={`h-[34px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap ${
+                              saved?.alertSent
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-white text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {saved?.alertSent ? <><Check className="w-3 h-3" /> Sent</> : <><MessageSquare className="w-3 h-3" /> Alert</>}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-[11px]">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
                   <tr>
@@ -1366,7 +1502,7 @@ export default function StudentAttendanceScreen() {
                   <div className="font-bold text-slate-900">{school.schoolName || 'My School'}</div>
                   <div className="text-[10px] text-slate-500">Student Leave Verification Slip</div>
                 </div>
-                <Badge variant="sky">On Leave</Badge>
+                <Badge label="Leave" />
               </div>
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <div>
