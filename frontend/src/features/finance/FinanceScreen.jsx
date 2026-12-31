@@ -16,6 +16,18 @@ import Badge from '../../components/ui/Badge.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import { formatPKDate, formatPKR, karachiToday, PAY_METHODS } from '../../utils/pkHelpers.js';
 
+// Fix #4: common income categories for the dropdown
+const INCOME_CATEGORIES = [
+  'Other Income',
+  'Donations',
+  'Grants',
+  'Uniform Sales',
+  'Book Sales',
+  'Canteen',
+  'Transport',
+  'Miscellaneous',
+];
+
 export default function FinanceScreen() {
   const dispatch = useDispatch();
   const { isPrincipalOrAdmin } = useAuth();
@@ -178,7 +190,8 @@ export default function FinanceScreen() {
 
   return (
     <div className="space-y-3.5 sm:space-y-5">
-      {/* Compact mobile header */}
+
+      {/* Fix #6: single unified header — mobile gets smaller text/buttons, desktop gets PageHeader */}
       <div className="sm:hidden flex items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-bold text-slate-900">Finance</h2>
@@ -201,8 +214,6 @@ export default function FinanceScreen() {
           </button>
         </div>
       </div>
-
-      {/* Full desktop header */}
       <div className="hidden sm:block">
         <PageHeader
           title="Finance Management"
@@ -228,15 +239,14 @@ export default function FinanceScreen() {
         />
       </div>
 
-      {/* Unified Hero Balance Card (Same design on Mobile & Desktop!) */}
+      {/* Hero Balance Card */}
       {summary && (
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0F766E] via-[#11999D] to-[#0B6B6E] text-white p-4 sm:p-5 lg:p-6 shadow-md">
-          {/* Subtle decorative light orbs */}
           <div className="pointer-events-none absolute -top-12 -right-12 w-44 h-44 rounded-full bg-white/10 blur-2xl" />
           <div className="pointer-events-none absolute -bottom-16 -left-12 w-48 h-48 rounded-full bg-teal-300/10 blur-2xl" />
 
           <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 lg:gap-6">
-            {/* Net Balance (clickable) */}
+            {/* Net Balance */}
             <button
               type="button"
               onClick={() => setSummaryModal('net')}
@@ -256,7 +266,7 @@ export default function FinanceScreen() {
               </div>
             </button>
 
-            {/* Frosted KPI Strip: Income | Outflow | Cash & Bank */}
+            {/* KPI Strip */}
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 lg:flex-1 lg:max-w-2xl">
               <button
                 type="button"
@@ -324,20 +334,23 @@ export default function FinanceScreen() {
         </div>
       )}
 
-      {/* Segmented Tabs + Select / Clear Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="grid grid-cols-2 sm:inline-flex gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
+      {/* Tabs + Toolbar — single row, tabs fill left, actions sit right */}
+      <div className="flex items-center justify-between gap-2">
+        {/* Tabs: grid-cols-2 on mobile so they fill the available left space naturally */}
+        <div className="grid grid-cols-2 sm:inline-flex gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 flex-1 sm:flex-none">
           <button
             type="button"
             onClick={() => switchTab('expenses')}
-            className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${tab === 'expenses'
-              ? 'bg-white text-primary-700 shadow-sm ring-1 ring-slate-200/80'
-              : 'text-slate-600 hover:text-slate-900'
-              }`}
+            className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
+              tab === 'expenses'
+                ? 'bg-white text-primary-700 shadow-sm ring-1 ring-slate-200/80'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
             <span>Expenses</span>
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none ${tab === 'expenses' ? 'bg-primary-50 text-primary-700' : 'bg-slate-200/70 text-slate-500'
-              }`}>
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none ${
+              tab === 'expenses' ? 'bg-primary-50 text-primary-700' : 'bg-slate-200/70 text-slate-500'
+            }`}>
               {expenses.length}
             </span>
             {pendingCount > 0 && (
@@ -348,177 +361,173 @@ export default function FinanceScreen() {
           <button
             type="button"
             onClick={() => switchTab('incomes')}
-            className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${tab === 'incomes'
-              ? 'bg-white text-primary-700 shadow-sm ring-1 ring-slate-200/80'
-              : 'text-slate-600 hover:text-slate-900'
-              }`}
+            className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
+              tab === 'incomes'
+                ? 'bg-white text-primary-700 shadow-sm ring-1 ring-slate-200/80'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
             <span>Incomes</span>
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none ${tab === 'incomes' ? 'bg-primary-50 text-primary-700' : 'bg-slate-200/70 text-slate-500'
-              }`}>
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none ${
+              tab === 'incomes' ? 'bg-primary-50 text-primary-700' : 'bg-slate-200/70 text-slate-500'
+            }`}>
               {incomes.length}
             </span>
           </button>
         </div>
 
-        {/* Admin/Principal Select & Clear Actions */}
+        {/* Admin/Principal Select & Clear Actions — always on the right of the same row */}
         {isPrincipalOrAdmin && activeList.length > 0 && (
-          <div className="flex items-center justify-between sm:justify-end gap-2">
+          <>
             {!selectMode ? (
-              <>
-                <span className="sm:hidden text-[11px] font-medium text-slate-400">
-                  {activeList.length} {activeList.length === 1 ? 'record' : 'records'}
-                </span>
-                <div className="inline-flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSelectMode(true)}
-                    className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 shadow-sm cursor-pointer transition-colors"
-                  >
-                    <CheckSquare className="w-3.5 h-3.5" /> Select
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget({
-                      mode: 'all',
-                      type: tab === 'expenses' ? 'expense' : 'income',
-                      count: activeList.length,
-                    })}
-                    className="px-2.5 py-1.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 shadow-sm cursor-pointer transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Clear All
-                  </button>
-                </div>
-              </>
+              <div className="inline-flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSelectMode(true)}
+                  className="min-w-[68px] px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 shadow-sm cursor-pointer transition-colors"
+                >
+                  <CheckSquare className="w-3.5 h-3.5" /> Select
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget({
+                    mode: 'all',
+                    type: tab === 'expenses' ? 'expense' : 'income',
+                    count: activeList.length,
+                  })}
+                  className="min-w-[76px] px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 shadow-sm cursor-pointer transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Clear All
+                </button>
+              </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-end bg-slate-100/90 border border-slate-200/80 px-2 py-1 rounded-xl">
+              <div className="inline-flex items-center gap-1 shrink-0 bg-slate-100/90 border border-slate-200/80 px-2 py-1 rounded-xl">
                 <button
                   type="button"
                   onClick={toggleSelectAll}
-                  className="px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-white rounded-lg cursor-pointer transition-colors"
+                  className="px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-white rounded-lg cursor-pointer transition-colors whitespace-nowrap"
                 >
-                  {allSelected ? 'Unselect All' : `Select All (${activeList.length})`}
+                  {allSelected ? 'Unselect All' : `All (${activeList.length})`}
                 </button>
-                <div className="inline-flex items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={!selectedIds.length}
-                    onClick={() => setDeleteTarget({
-                      mode: 'bulk',
-                      type: tab === 'expenses' ? 'expense' : 'income',
-                      count: selectedIds.length,
-                    })}
-                    className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 text-white rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                  >
-                    <Trash2 className="w-3 h-3" /> Delete ({selectedIds.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setSelectMode(false); setSelectedIds([]); }}
-                    className="px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-white rounded-lg cursor-pointer transition-colors"
-                  >
-                    Done
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  disabled={!selectedIds.length}
+                  onClick={() => setDeleteTarget({
+                    mode: 'bulk',
+                    type: tab === 'expenses' ? 'expense' : 'income',
+                    count: selectedIds.length,
+                  })}
+                  className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 text-white rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                >
+                  <Trash2 className="w-3 h-3" /> ({selectedIds.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setSelectMode(false); setSelectedIds([]); }}
+                  className="px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-white rounded-lg cursor-pointer transition-colors"
+                >
+                  Done
+                </button>
               </div>
             )}
-          </div>
+          </>
         )}
       </div>
 
-      {/* Expenses View */}
+      {/* ── Expenses View ── */}
       {tab === 'expenses' ? (
         <>
-          {/* Mobile clickable cards (< sm) */}
+          {/* Mobile cards */}
           <div className="sm:hidden bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden divide-y divide-slate-100 text-xs">
-            {expenses.map((e) => {
-              const checked = selectedIds.includes(e.id);
-              return (
-                <div
-                  key={e.id}
-                  onClick={() => (selectMode ? toggleSelect(e.id) : setDetailItem({ type: 'expense', data: e }))}
-                  className={`p-3 space-y-2 cursor-pointer transition-colors ${checked ? 'bg-primary-50/45' : 'active:bg-slate-50'}`}
+            {expenses.length === 0 ? (
+              /* Fix #5: empty state with CTA */
+              <div className="py-10 flex flex-col items-center gap-3 text-slate-400">
+                <p>No expenses recorded yet.</p>
+                <button
+                  type="button"
+                  onClick={openNewExpense}
+                  className="h-8 px-3 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
-                  <div className="flex items-start gap-2.5">
-                    {selectMode ? (
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => { }}
-                        className="w-4 h-4 accent-primary-600 rounded shrink-0 mt-2.5 pointer-events-none"
-                      />
-                    ) : (
-                      <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
-                        <ArrowUpRight className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5" /> Add Expense
+                </button>
+              </div>
+            ) : (
+              expenses.map((e) => {
+                const checked = selectedIds.includes(e.id);
+                return (
+                  <div
+                    key={e.id}
+                    onClick={() => (selectMode ? toggleSelect(e.id) : setDetailItem({ type: 'expense', data: e }))}
+                    /* Fix #7: active:bg-slate-100 instead of slate-50 for clearer tap feedback */
+                    className={`p-3 space-y-2 cursor-pointer transition-colors ${checked ? 'bg-primary-50/45' : 'active:bg-slate-100'}`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      {selectMode ? (
+                        /* Fix #2: mt-2.5 on checkbox to align with title text, same as expense card */
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {}}
+                          className="w-4 h-4 accent-primary-600 rounded shrink-0 mt-2.5 pointer-events-none"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                          <ArrowUpRight className="w-4 h-4" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold text-slate-900 text-[13px] leading-snug truncate">{e.title}</div>
+                        <div className="text-[11px] text-slate-500 truncate mt-0.5">{e.category}</div>
                       </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-slate-900 text-[13px] leading-snug truncate">{e.title}</div>
-                      <div className="text-[11px] text-slate-500 truncate mt-0.5">{e.category}</div>
-                    </div>
-                    <div className="shrink-0 flex flex-col items-end gap-1">
-                      <div className="font-bold text-slate-900 text-[13px] tabular-nums whitespace-nowrap">
-                        {formatPKR(e.amount)}
+                      <div className="shrink-0 flex flex-col items-end gap-1">
+                        <div className="font-bold text-slate-900 text-[13px] tabular-nums whitespace-nowrap">
+                          {formatPKR(e.amount)}
+                        </div>
+                        <Badge label={e.status} />
                       </div>
-                      <Badge label={e.status} />
                     </div>
+
+                    {/* Fix #1: use dynamic indent — pl-6 in select mode (checkbox width), pl-11 otherwise (icon width) */}
+                    <div
+                      className={`flex items-center justify-between gap-2 ${selectMode ? 'pl-6' : 'pl-11'}`}
+                      onClick={(ev) => ev.stopPropagation()}
+                    >
+                      <span className="text-[10px] text-slate-400 font-mono truncate">
+                        {formatPKDate(e.date)}{e.method ? ` · ${e.method}` : ''}
+                      </span>
+                      {!selectMode && (
+                        <div className="inline-flex items-center gap-0.5 shrink-0">
+                          {canEditExpense(e) && (
+                            <button
+                              type="button"
+                              onClick={() => openEditExpense(e)}
+                              title="Edit"
+                              className="w-7 h-7 rounded-lg text-slate-400 hover:text-primary-600 hover:bg-primary-50 inline-flex items-center justify-center cursor-pointer transition-colors"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {isPrincipalOrAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget({ mode: 'single', type: 'expense', id: e.id, title: e.title })}
+                              title="Delete"
+                              className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {/* Fix #3: Approve/Reject removed from list cards — available in detail modal only */}
                   </div>
-                  <div className="flex items-center justify-between gap-2 pl-11" onClick={(ev) => ev.stopPropagation()}>
-                    <span className="text-[10px] text-slate-400 font-mono truncate">
-                      {formatPKDate(e.date)}{e.method ? ` · ${e.method}` : ''}
-                    </span>
-                    {!selectMode && (
-                      <div className="inline-flex items-center gap-0.5 shrink-0">
-                        {canEditExpense(e) && (
-                          <button
-                            type="button"
-                            onClick={() => openEditExpense(e)}
-                            title="Edit"
-                            className="w-7 h-7 rounded-lg text-slate-400 hover:text-primary-600 hover:bg-primary-50 inline-flex items-center justify-center cursor-pointer transition-colors"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {isPrincipalOrAdmin && (
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget({ mode: 'single', type: 'expense', id: e.id, title: e.title })}
-                            title="Delete"
-                            className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  {!selectMode && isPrincipalOrAdmin && e.status === 'Pending' && (
-                    <div className="grid grid-cols-2 gap-2 pl-11" onClick={(ev) => ev.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => handleApprove(e.id)}
-                        className="h-8 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg font-semibold text-[11px] inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
-                      >
-                        <Check className="w-3.5 h-3.5" /> Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleReject(e.id)}
-                        className="h-8 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg font-semibold text-[11px] inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
-                      >
-                        <X className="w-3.5 h-3.5" /> Reject
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            {expenses.length === 0 && (
-              <div className="py-10 text-center text-slate-400">No expenses recorded yet.</div>
+                );
+              })
             )}
           </div>
 
-          {/* Desktop clickable table (≥ sm) */}
+          {/* Desktop table */}
           <div className="hidden sm:block bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden text-xs">
             <div className="overflow-x-auto thin-scroll">
               <table className="w-full text-left">
@@ -539,74 +548,79 @@ export default function FinanceScreen() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {expenses.map((e) => {
-                    const checked = selectedIds.includes(e.id);
-                    return (
-                      <tr
-                        key={e.id}
-                        onClick={() => (selectMode ? toggleSelect(e.id) : setDetailItem({ type: 'expense', data: e }))}
-                        className={`transition-colors cursor-pointer ${checked ? 'bg-primary-50/40' : 'hover:bg-slate-50/70'}`}
-                      >
-                        {selectMode && (
-                          <td className="py-3 px-4">
-                            <input type="checkbox" checked={checked} onChange={() => { }} className="w-4 h-4 accent-primary-600 rounded pointer-events-none" />
+                  {expenses.length === 0 ? (
+                    <tr>
+                      <td colSpan={selectMode ? 8 : 7} className="py-8 text-center text-slate-400">
+                        No expenses recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    expenses.map((e) => {
+                      const checked = selectedIds.includes(e.id);
+                      return (
+                        <tr
+                          key={e.id}
+                          onClick={() => (selectMode ? toggleSelect(e.id) : setDetailItem({ type: 'expense', data: e }))}
+                          className={`transition-colors cursor-pointer ${checked ? 'bg-primary-50/40' : 'hover:bg-slate-50/70'}`}
+                        >
+                          {selectMode && (
+                            <td className="py-3 px-4">
+                              <input type="checkbox" checked={checked} onChange={() => {}} className="w-4 h-4 accent-primary-600 rounded pointer-events-none" />
+                            </td>
+                          )}
+                          <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">{formatPKDate(e.date)}</td>
+                          <td className="py-3 px-4 font-semibold text-slate-900">{e.title}</td>
+                          <td className="py-3 px-4 text-slate-600">{e.category}</td>
+                          <td className="py-3 px-4 text-slate-500 whitespace-nowrap">{e.method || 'Cash'}</td>
+                          <td className="py-3 px-4 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">{formatPKR(e.amount)}</td>
+                          <td className="py-3 px-4 whitespace-nowrap"><Badge label={e.status} /></td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
+                            <div className="inline-flex items-center gap-0.5">
+                              {isPrincipalOrAdmin && e.status === 'Pending' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApprove(e.id)}
+                                    title="Approve"
+                                    className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg cursor-pointer transition-colors"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleReject(e.id)}
+                                    title="Reject"
+                                    className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg cursor-pointer transition-colors mr-1"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              )}
+                              {canEditExpense(e) && (
+                                <button
+                                  type="button"
+                                  onClick={() => openEditExpense(e)}
+                                  title="Edit"
+                                  className="w-7 h-7 rounded-lg text-slate-400 hover:text-primary-600 hover:bg-primary-50 inline-flex items-center justify-center cursor-pointer transition-colors"
+                                >
+                                  <Edit className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              {isPrincipalOrAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget({ mode: 'single', type: 'expense', id: e.id, title: e.title })}
+                                  title="Delete"
+                                  className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
                           </td>
-                        )}
-                        <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">{formatPKDate(e.date)}</td>
-                        <td className="py-3 px-4 font-semibold text-slate-900">{e.title}</td>
-                        <td className="py-3 px-4 text-slate-600">{e.category}</td>
-                        <td className="py-3 px-4 text-slate-500 whitespace-nowrap">{e.method || 'Cash'}</td>
-                        <td className="py-3 px-4 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">{formatPKR(e.amount)}</td>
-                        <td className="py-3 px-4 whitespace-nowrap"><Badge label={e.status} /></td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
-                          <div className="inline-flex items-center gap-0.5">
-                            {isPrincipalOrAdmin && e.status === 'Pending' && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => handleApprove(e.id)}
-                                  title="Approve"
-                                  className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg cursor-pointer transition-colors"
-                                >
-                                  <Check className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleReject(e.id)}
-                                  title="Reject"
-                                  className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg cursor-pointer transition-colors mr-1"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </>
-                            )}
-                            {canEditExpense(e) && (
-                              <button
-                                type="button"
-                                onClick={() => openEditExpense(e)}
-                                title="Edit"
-                                className="w-7 h-7 rounded-lg text-slate-400 hover:text-primary-600 hover:bg-primary-50 inline-flex items-center justify-center cursor-pointer transition-colors"
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                            {isPrincipalOrAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => setDeleteTarget({ mode: 'single', type: 'expense', id: e.id, title: e.title })}
-                                title="Delete"
-                                className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {expenses.length === 0 && (
-                    <tr><td colSpan={selectMode ? 8 : 7} className="py-8 text-center text-slate-400">No expenses recorded yet.</td></tr>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -614,75 +628,93 @@ export default function FinanceScreen() {
           </div>
         </>
       ) : (
-        /* Incomes View */
+        /* ── Incomes View ── */
         <>
-          {/* Mobile clickable cards (< sm) */}
+          {/* Mobile cards */}
           <div className="sm:hidden bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden divide-y divide-slate-100 text-xs">
-            {incomes.map((i) => {
-              const checked = selectedIds.includes(i.id);
-              return (
-                <div
-                  key={i.id}
-                  onClick={() => (selectMode ? toggleSelect(i.id) : setDetailItem({ type: 'income', data: i }))}
-                  className={`p-3 space-y-2 cursor-pointer transition-colors ${checked ? 'bg-primary-50/45' : 'active:bg-slate-50'}`}
+            {incomes.length === 0 ? (
+              /* Fix #5: empty state with CTA */
+              <div className="py-10 flex flex-col items-center gap-3 text-slate-400">
+                <p>No incomes recorded yet.</p>
+                <button
+                  type="button"
+                  onClick={openNewIncome}
+                  className="h-8 px-3 bg-primary-600 hover:bg-primary-700 text-white text-[11px] font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
-                  <div className="flex items-center gap-2.5">
-                    {selectMode ? (
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => { }}
-                        className="w-4 h-4 accent-primary-600 rounded shrink-0 pointer-events-none"
-                      />
-                    ) : (
-                      <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                        <ArrowDownLeft className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5" /> Record Income
+                </button>
+              </div>
+            ) : (
+              incomes.map((i) => {
+                const checked = selectedIds.includes(i.id);
+                return (
+                  <div
+                    key={i.id}
+                    onClick={() => (selectMode ? toggleSelect(i.id) : setDetailItem({ type: 'income', data: i }))}
+                    /* Fix #7: active:bg-slate-100 */
+                    className={`p-3 space-y-2 cursor-pointer transition-colors ${checked ? 'bg-primary-50/45' : 'active:bg-slate-100'}`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      {selectMode ? (
+                        /* Fix #2: items-start + mt-2.5 to match expense card checkbox alignment */
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {}}
+                          className="w-4 h-4 accent-primary-600 rounded shrink-0 mt-2.5 pointer-events-none"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
+                          <ArrowDownLeft className="w-4 h-4" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold text-slate-900 text-[13px] leading-snug truncate">{i.title}</div>
+                        <div className="text-[11px] text-slate-500 truncate mt-0.5">{i.category || 'Other Income'}</div>
                       </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-slate-900 text-[13px] truncate">{i.title}</div>
-                      <div className="text-[11px] text-slate-500 truncate mt-0.5">{i.category || 'Other Income'}</div>
+                      <div className="shrink-0 font-bold text-emerald-700 text-[13px] tabular-nums whitespace-nowrap">
+                        +{formatPKR(i.amount)}
+                      </div>
                     </div>
-                    <div className="shrink-0 font-bold text-emerald-700 text-[13px] tabular-nums whitespace-nowrap">
-                      +{formatPKR(i.amount)}
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pl-11" onClick={(ev) => ev.stopPropagation()}>
-                    <span className="text-[10px] text-slate-400 font-mono truncate">
-                      {formatPKDate(i.date)}{i.method ? ` · ${i.method}` : ''}
-                    </span>
-                    {!selectMode && (
-                      <div className="inline-flex items-center gap-0.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => openEditIncome(i)}
-                          title="Edit"
-                          className="w-7 h-7 rounded-lg text-slate-400 hover:text-primary-600 hover:bg-primary-50 inline-flex items-center justify-center cursor-pointer transition-colors"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                        </button>
-                        {isPrincipalOrAdmin && (
+
+                    {/* Fix #1: dynamic indent */}
+                    <div
+                      className={`flex items-center justify-between gap-2 ${selectMode ? 'pl-6' : 'pl-11'}`}
+                      onClick={(ev) => ev.stopPropagation()}
+                    >
+                      <span className="text-[10px] text-slate-400 font-mono truncate">
+                        {formatPKDate(i.date)}{i.method ? ` · ${i.method}` : ''}
+                      </span>
+                      {!selectMode && (
+                        <div className="inline-flex items-center gap-0.5 shrink-0">
                           <button
                             type="button"
-                            onClick={() => setDeleteTarget({ mode: 'single', type: 'income', id: i.id, title: i.title })}
-                            title="Delete"
-                            className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors"
+                            onClick={() => openEditIncome(i)}
+                            title="Edit"
+                            className="w-7 h-7 rounded-lg text-slate-400 hover:text-primary-600 hover:bg-primary-50 inline-flex items-center justify-center cursor-pointer transition-colors"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Edit className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                      </div>
-                    )}
+                          {isPrincipalOrAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget({ mode: 'single', type: 'income', id: i.id, title: i.title })}
+                              title="Delete"
+                              className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-            {incomes.length === 0 && (
-              <div className="py-10 text-center text-slate-400">No incomes recorded yet.</div>
+                );
+              })
             )}
           </div>
 
-          {/* Desktop clickable table (≥ sm) */}
+          {/* Desktop table */}
           <div className="hidden sm:block bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden text-xs">
             <div className="overflow-x-auto thin-scroll">
               <table className="w-full text-left">
@@ -702,51 +734,56 @@ export default function FinanceScreen() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {incomes.map((i) => {
-                    const checked = selectedIds.includes(i.id);
-                    return (
-                      <tr
-                        key={i.id}
-                        onClick={() => (selectMode ? toggleSelect(i.id) : setDetailItem({ type: 'income', data: i }))}
-                        className={`transition-colors cursor-pointer ${checked ? 'bg-primary-50/40' : 'hover:bg-slate-50/70'}`}
-                      >
-                        {selectMode && (
-                          <td className="py-3 px-4">
-                            <input type="checkbox" checked={checked} onChange={() => { }} className="w-4 h-4 accent-primary-600 rounded pointer-events-none" />
-                          </td>
-                        )}
-                        <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">{formatPKDate(i.date)}</td>
-                        <td className="py-3 px-4 font-semibold text-slate-900">{i.title}</td>
-                        <td className="py-3 px-4 text-slate-600">{i.category || 'Other Income'}</td>
-                        <td className="py-3 px-4 text-slate-500 whitespace-nowrap">{i.method || 'Cash'}</td>
-                        <td className="py-3 px-4 text-right font-bold text-emerald-700 tabular-nums whitespace-nowrap">+{formatPKR(i.amount)}</td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
-                          <div className="inline-flex items-center gap-0.5">
-                            <button
-                              type="button"
-                              onClick={() => openEditIncome(i)}
-                              title="Edit"
-                              className="w-7 h-7 rounded-lg text-slate-400 hover:text-primary-600 hover:bg-primary-50 inline-flex items-center justify-center cursor-pointer transition-colors"
-                            >
-                              <Edit className="w-3.5 h-3.5" />
-                            </button>
-                            {isPrincipalOrAdmin && (
+                  {incomes.length === 0 ? (
+                    <tr>
+                      <td colSpan={selectMode ? 7 : 6} className="py-8 text-center text-slate-400">
+                        No incomes recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    incomes.map((i) => {
+                      const checked = selectedIds.includes(i.id);
+                      return (
+                        <tr
+                          key={i.id}
+                          onClick={() => (selectMode ? toggleSelect(i.id) : setDetailItem({ type: 'income', data: i }))}
+                          className={`transition-colors cursor-pointer ${checked ? 'bg-primary-50/40' : 'hover:bg-slate-50/70'}`}
+                        >
+                          {selectMode && (
+                            <td className="py-3 px-4">
+                              <input type="checkbox" checked={checked} onChange={() => {}} className="w-4 h-4 accent-primary-600 rounded pointer-events-none" />
+                            </td>
+                          )}
+                          <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">{formatPKDate(i.date)}</td>
+                          <td className="py-3 px-4 font-semibold text-slate-900">{i.title}</td>
+                          <td className="py-3 px-4 text-slate-600">{i.category || 'Other Income'}</td>
+                          <td className="py-3 px-4 text-slate-500 whitespace-nowrap">{i.method || 'Cash'}</td>
+                          <td className="py-3 px-4 text-right font-bold text-emerald-700 tabular-nums whitespace-nowrap">+{formatPKR(i.amount)}</td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
+                            <div className="inline-flex items-center gap-0.5">
                               <button
                                 type="button"
-                                onClick={() => setDeleteTarget({ mode: 'single', type: 'income', id: i.id, title: i.title })}
-                                title="Delete"
-                                className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors"
+                                onClick={() => openEditIncome(i)}
+                                title="Edit"
+                                className="w-7 h-7 rounded-lg text-slate-400 hover:text-primary-600 hover:bg-primary-50 inline-flex items-center justify-center cursor-pointer transition-colors"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Edit className="w-3.5 h-3.5" />
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {incomes.length === 0 && (
-                    <tr><td colSpan={selectMode ? 7 : 6} className="py-8 text-center text-slate-400">No incomes recorded yet.</td></tr>
+                              {isPrincipalOrAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget({ mode: 'single', type: 'income', id: i.id, title: i.title })}
+                                  title="Delete"
+                                  className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -755,7 +792,8 @@ export default function FinanceScreen() {
         </>
       )}
 
-      {/* ── KPI Breakdown Modal ── */}
+      {/* ── KPI Breakdown Modals ── */}
+      {/* Fix #9: maxWidth changed to max-w-sm w-[calc(100%-2rem)] so there's always 1rem margin on each side */}
       <Modal
         open={Boolean(summaryModal)}
         onClose={() => setSummaryModal(null)}
@@ -765,7 +803,7 @@ export default function FinanceScreen() {
               : summaryModal === 'net' ? 'Net Balance Summary'
                 : 'Cash & Bank Summary'
         }
-        maxWidth="max-w-sm"
+        maxWidth="max-w-sm w-[calc(100%-2rem)]"
       >
         {summary && summaryModal === 'income' && (
           <div className="space-y-3 text-xs">
@@ -810,8 +848,7 @@ export default function FinanceScreen() {
 
         {summary && summaryModal === 'net' && (
           <div className="space-y-3 text-xs">
-            <div className={`p-3.5 rounded-xl border text-center ${summary.netBalance < 0 ? 'bg-rose-50 border-rose-200/80' : 'bg-primary-50 border-primary-200/80'
-              }`}>
+            <div className={`p-3.5 rounded-xl border text-center ${summary.netBalance < 0 ? 'bg-rose-50 border-rose-200/80' : 'bg-primary-50 border-primary-200/80'}`}>
               <div className={`text-[11px] font-semibold ${summary.netBalance < 0 ? 'text-rose-700' : 'text-primary-700'}`}>Net Balance</div>
               <div className={`text-2xl font-bold mt-0.5 tabular-nums ${summary.netBalance < 0 ? 'text-rose-800' : 'text-primary-800'}`}>
                 {formatPKR(summary.netBalance)}
@@ -849,20 +886,19 @@ export default function FinanceScreen() {
         )}
       </Modal>
 
-      {/* ── Record Detail Modal (View / Edit / Delete) ── */}
+      {/* ── Record Detail Modal ── */}
       <Modal
         open={Boolean(detailItem)}
         onClose={() => setDetailItem(null)}
         title={detailItem?.type === 'expense' ? 'Expense Details' : 'Income Details'}
-        maxWidth="max-w-md"
+        maxWidth="max-w-md w-[calc(100%-2rem)]"
       >
         {detailItem && (() => {
           const isExp = detailItem.type === 'expense';
           const item = detailItem.data;
           return (
             <div className="space-y-3.5 text-xs">
-              <div className={`p-4 rounded-xl border flex items-center justify-between gap-3 ${isExp ? 'bg-rose-50/70 border-rose-200/80' : 'bg-emerald-50/70 border-emerald-200/80'
-                }`}>
+              <div className={`p-4 rounded-xl border flex items-center justify-between gap-3 ${isExp ? 'bg-rose-50/70 border-rose-200/80' : 'bg-emerald-50/70 border-emerald-200/80'}`}>
                 <div className="min-w-0">
                   <div className={`text-[11px] font-semibold ${isExp ? 'text-rose-700' : 'text-emerald-700'}`}>
                     {isExp ? 'Expense Amount' : 'Income Amount'}
@@ -905,6 +941,7 @@ export default function FinanceScreen() {
                 )}
               </div>
 
+              {/* Fix #3: Approve/Reject stay in detail modal — this is the right place for them */}
               {isExp && isPrincipalOrAdmin && item.status === 'Pending' && (
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -958,7 +995,7 @@ export default function FinanceScreen() {
         })()}
       </Modal>
 
-      {/* ── Delete / Bulk Delete / Clear All Confirmation Modal ── */}
+      {/* ── Delete Confirmation Modal ── */}
       <Modal
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
@@ -969,7 +1006,7 @@ export default function FinanceScreen() {
               ? `Delete Selected (${deleteTarget.count})`
               : `Delete ${deleteTarget?.type === 'expense' ? 'Expense' : 'Income'}`
         }
-        maxWidth="max-w-sm"
+        maxWidth="max-w-sm w-[calc(100%-2rem)]"
       >
         {deleteTarget && (
           <div className="space-y-4 text-xs">
@@ -1008,7 +1045,7 @@ export default function FinanceScreen() {
         open={expModal}
         onClose={() => setExpModal(false)}
         title={editingExpId ? 'Edit Expense' : 'Submit Expense'}
-        maxWidth="max-w-md"
+        maxWidth="max-w-md w-[calc(100%-2rem)]"
       >
         <form
           onSubmit={async (e) => {
@@ -1080,7 +1117,7 @@ export default function FinanceScreen() {
         open={incModal}
         onClose={() => setIncModal(false)}
         title={editingIncId ? 'Edit Income' : 'Record Income'}
-        maxWidth="max-w-md"
+        maxWidth="max-w-md w-[calc(100%-2rem)]"
       >
         <form
           onSubmit={async (e) => {
@@ -1123,9 +1160,12 @@ export default function FinanceScreen() {
                 {PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
             </div>
+            {/* Fix #4: income category is now a <select> like expense category */}
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Category</label>
-              <input type="text" placeholder="Other Income" value={incForm.category} onChange={(e) => setIncForm({ ...incForm, category: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-400" />
+              <select value={incForm.category} onChange={(e) => setIncForm({ ...incForm, category: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-400">
+                {INCOME_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
             </div>
           </div>
           <div>
