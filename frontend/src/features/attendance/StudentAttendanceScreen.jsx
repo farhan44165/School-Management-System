@@ -888,7 +888,11 @@ export default function StudentAttendanceScreen() {
                   visibleStudents.map((s) => {
                     const rec = draft[s.id] || { status: '', arrivalTime: '' };
                     const saved = savedMap.get(s.id);
-                    const isModified = Boolean(rec.status) && (!saved || saved.status !== rec.status);
+                    const isModified = Boolean(rec.status) && (
+  !saved ||
+  saved.status !== rec.status ||
+  ((rec.status === 'Present' || rec.status === 'Late') && rec.arrivalTime && saved.arrivalTime && rec.arrivalTime !== saved.arrivalTime)
+);
                     const arrivalDisplay = resolveArrivalDisplay(rec, saved);
 
                     const shortCode = { Present: 'P', Absent: 'A', Late: 'L', Leave: 'Lv' };
@@ -980,7 +984,11 @@ export default function StudentAttendanceScreen() {
                     visibleStudents.map((s) => {
                       const rec = draft[s.id] || { status: '', arrivalTime: '' };
                       const saved = savedMap.get(s.id);
-                      const isModified = Boolean(rec.status) && (!saved || saved.status !== rec.status);
+                      const isModified = Boolean(rec.status) && (
+  !saved ||
+  saved.status !== rec.status ||
+  ((rec.status === 'Present' || rec.status === 'Late') && rec.arrivalTime && saved.arrivalTime && rec.arrivalTime !== saved.arrivalTime)
+);
                       const arrivalDisplay = resolveArrivalDisplay(rec, saved);
 
                       return (

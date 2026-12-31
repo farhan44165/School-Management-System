@@ -542,7 +542,7 @@ export default function StudentsScreen() {
                     {/* Full Name */}
                     <div className="col-span-2 sm:col-span-1">
                       <label className={labelCls}>Student Full Name{reqStar}</label>
-                      <input type="text" required placeholder="e.g. Muhammad Ali" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className={inputCls} />
+                      <input type="text" required placeholder="e.g. Muhammad Ali" value={editing.name || ''} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className={inputCls} />
                     </div>
 
                     {/* Gender Segmented Pills */}
@@ -661,7 +661,7 @@ export default function StudentsScreen() {
                 <div className="p-4 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="col-span-2 sm:col-span-1">
                     <label className={labelCls}>Father / Guardian Name{reqStar}</label>
-                    <input type="text" required placeholder="e.g. Tariq Mahmood" value={editing.fatherName} onChange={(e) => setEditing({ ...editing, fatherName: e.target.value })} className={inputCls} />
+                    <input type="text" required placeholder="e.g. Tariq Mahmood" value={editing.fatherName || ''} onChange={(e) => setEditing({ ...editing, fatherName: e.target.value })} className={inputCls} />
                   </div>
                   <div className="col-span-2 sm:col-span-1">
                     <label className={labelCls}>Father CNIC</label>
@@ -677,7 +677,7 @@ export default function StudentsScreen() {
                   </div>
                   <div className="col-span-1">
                     <label className={labelCls}>Phone / WhatsApp{reqStar}</label>
-                    <input type="text" required inputMode="tel" maxLength={15} placeholder="+92 300 1234567" value={editing.phone} onChange={(e) => setEditing({ ...editing, phone: formatPakPhoneInput(e.target.value) })} className={`${inputCls} font-mono px-2.5 sm:px-3`} />
+                    <input type="text" required inputMode="tel" maxLength={15} placeholder="+92 300 1234567" value={editing.phone || ''} onChange={(e) => setEditing({ ...editing, phone: formatPakPhoneInput(e.target.value) })} className={`${inputCls} font-mono px-2.5 sm:px-3`} />
                   </div>
                   <div className="col-span-1">
                     <label className={labelCls}>City</label>
@@ -685,7 +685,7 @@ export default function StudentsScreen() {
                   </div>
                   <div className="col-span-2 lg:col-span-4">
                     <label className={labelCls}>Residential Address{reqStar}</label>
-                    <input type="text" required placeholder="House #, Street, Mohalla / Sector, City" value={editing.address} onChange={(e) => setEditing({ ...editing, address: e.target.value })} className={inputCls} />
+                    <input type="text" required placeholder="House #, Street, Mohalla / Sector, City" value={editing.address || ''} onChange={(e) => setEditing({ ...editing, address: e.target.value })} className={inputCls} />
                   </div>
                 </div>
               </div>

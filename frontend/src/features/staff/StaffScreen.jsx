@@ -992,11 +992,11 @@ export default function StaffScreen() {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="col-span-2 sm:col-span-1">
                       <label className={labelCls}>Full Name{reqStar}</label>
-                      <input type="text" required value={editStf.name} onChange={(e) => setEditStf({ ...editStf, name: e.target.value })} className={inputCls} />
+                      <input type="text" required value={editStf.name || ''} onChange={(e) => setEditStf({ ...editStf, name: e.target.value })} className={inputCls} />
                     </div>
                     <div className="col-span-2 sm:col-span-1">
                       <label className={labelCls}>Designation{reqStar}</label>
-                      <input type="text" required value={editStf.designation} onChange={(e) => setEditStf({ ...editStf, designation: e.target.value })} className={inputCls} />
+                      <input type="text" required value={editStf.designation || ''} onChange={(e) => setEditStf({ ...editStf, designation: e.target.value })} className={inputCls} />
                     </div>
                     <div className="col-span-2 sm:col-span-1">
                       <label className={labelCls}>Qualification</label>
@@ -1081,11 +1081,11 @@ export default function StaffScreen() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className={labelCls}>Basic Salary (Rs.){reqStar}</label>
-                      <input type="number" min={0} required value={editStf.basicSalary} onChange={(e) => setEditStf({ ...editStf, basicSalary: Number(e.target.value) })} className={`${inputCls} tabular-nums`} />
+                      <input type="number" min={0} required value={editStf.basicSalary ?? 0} onChange={(e) => setEditStf({ ...editStf, basicSalary: Number(e.target.value) })} className={`${inputCls} tabular-nums`} />
                     </div>
                     <div>
                       <label className={labelCls}>Allowances (Rs.)</label>
-                      <input type="number" min={0} value={editStf.allowances} onChange={(e) => setEditStf({ ...editStf, allowances: Number(e.target.value) })} className={`${inputCls} tabular-nums`} />
+                      <input type="number" min={0} value={editStf.allowances ?? 0} onChange={(e) => setEditStf({ ...editStf, allowances: Number(e.target.value) })} className={`${inputCls} tabular-nums`} />
                     </div>
                   </div>
                   <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100 text-[11px]">
