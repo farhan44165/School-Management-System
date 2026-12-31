@@ -545,7 +545,6 @@ export default function FinanceScreen() {
             </div>
             <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
               <div className="px-4 py-3 flex justify-between"><span className="text-slate-600">Approved Expenses</span><span className="font-bold text-slate-900 tabular-nums">{formatPKR(summary.approvedExpenses)}</span></div>
-              <div className="px-4 py-3 flex justify-between"><span className="text-slate-600">Paid Payroll</span><span className="font-bold text-slate-900 tabular-nums">{formatPKR(summary.payrollTotal)}</span></div>
               <div className="px-4 py-3 flex justify-between bg-amber-50/60"><span className="text-amber-700 font-medium">Pending ({pendingCount})</span><span className="font-bold text-amber-800 tabular-nums">{formatPKR(summary.pendingExpenses)}</span></div>
             </div>
             <button type="button" onClick={() => { switchTab('expenses'); setSummaryModal(null); }}
@@ -581,7 +580,7 @@ export default function FinanceScreen() {
               </div>
             </div>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Grouped by Cash vs Bank/JazzCash/Easypaisa/Cheque across fee payments, incomes, approved expenses and payroll.
+              Grouped by Cash vs Bank/JazzCash/Easypaisa/Cheque across fee payments, incomes, and approved expenses.
             </p>
           </div>
         )}

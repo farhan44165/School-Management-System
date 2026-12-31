@@ -197,7 +197,7 @@ export default function ReportsScreen() {
     if (type === 'collections') return `Total Collected: ${formatPKR(rawRows.reduce((s, r) => s + r.rawAmount, 0))}`;
     if (type === 'outstanding') return `Total Balance Due: ${formatPKR(rawRows.reduce((s, r) => s + r.rawBalance, 0))}`;
     if (type === 'expenses')    return `Total Expenses: ${formatPKR(rawRows.reduce((s, r) => s + r.rawAmount, 0))}`;
-    if (type === 'staff')       return `Gross Payroll: ${formatPKR(rawRows.reduce((s, r) => s + r.rawGross, 0))}`;
+    if (type === 'staff')       return `Total Salaries: ${formatPKR(rawRows.reduce((s, r) => s + r.rawGross, 0))}`;
     return `${rows.length} records`;
   })();
 
@@ -247,7 +247,7 @@ export default function ReportsScreen() {
       return [
         { label: 'Total',    val: rows.length },
         { label: 'Active',   val: rows.filter((r) => r.Status === 'Active').length, cls: 'text-primary-700' },
-        { label: 'Payroll',  val: formatPKR(tot), cls: 'text-slate-900' },
+        { label: 'Salaries', val: formatPKR(tot), cls: 'text-slate-900' },
       ];
     }
     if (type === 'attendance') {

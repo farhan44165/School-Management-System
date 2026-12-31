@@ -72,7 +72,7 @@ export default function AppShell() {
           onPasswordClick={() => setPwdOpen(true)}
           onLogout={handleLogout}
         />
-        <main className="flex-1 p-3 pb-20 sm:p-5 sm:pb-20 lg:pb-5 w-full max-w-[1600px] mx-auto overflow-x-clip">
+        <main className="flex-1 p-3 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:p-5 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-6 w-full max-w-[1600px] mx-auto overflow-x-clip">
           <div key={location.pathname} className="animate-fade-in">
             <Outlet />
           </div>
@@ -94,9 +94,9 @@ export default function AppShell() {
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Confirm New Password</label>
             <PasswordInput required minLength={6} placeholder="Re-enter new password" value={pwdForm.confirmPassword} onChange={(e) => setPwdForm({ ...pwdForm, confirmPassword: e.target.value })} />
           </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => { setPwdOpen(false); setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' }); }} className="px-4 py-2 bg-slate-100 rounded-lg">Cancel</button>
-            <button type="submit" disabled={isLoading} className="px-4 py-2 bg-primary-600 text-white font-semibold rounded-lg">{isLoading ? 'Saving...' : 'Update'}</button>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+            <button type="button" onClick={() => { setPwdOpen(false); setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' }); }} className="btn-secondary w-full sm:w-auto">Cancel</button>
+            <button type="submit" disabled={isLoading} className="btn-primary w-full sm:w-auto">{isLoading ? 'Saving...' : 'Update'}</button>
           </div>
         </form>
       </Modal>

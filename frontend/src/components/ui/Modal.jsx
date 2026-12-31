@@ -36,16 +36,16 @@ export default function Modal({ open, onClose, title, children, maxWidth = 'max-
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className={`fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/50 backdrop-blur-sm transition-opacity overflow-y-auto ${
+      className={`fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/50 backdrop-blur-sm transition-opacity overflow-y-auto ${
         printable ? 'printable-modal-backdrop' : 'no-print'
       }`}
     >
       <div
-        className={`bg-white rounded-xl shadow-xl border border-slate-200 w-full ${maxWidth} max-h-[92vh] sm:max-h-[90vh] flex flex-col animate-scale-in my-auto ${
+        className={`bg-white rounded-2xl shadow-xl border border-slate-200 w-full ${maxWidth} max-h-[92dvh] sm:max-h-[90dvh] flex flex-col animate-scale-in my-auto ${
           printable ? 'printable-modal' : ''
         }`}
       >
-        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-200 no-print shrink-0">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 sm:py-3.5 border-b border-slate-200 no-print shrink-0">
           <h3 className="text-sm sm:text-base font-semibold text-slate-800 min-w-0 break-words">{title}</h3>
           <button
             type="button"

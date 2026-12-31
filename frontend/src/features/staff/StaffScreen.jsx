@@ -1,35 +1,28 @@
 import { useState } from 'react';
 import { useDispatch } from 'react-redux';
 import {
-  Briefcase, Camera, CheckCheck, Edit, Eye, FileText, GraduationCap,
+  Briefcase, Camera, Edit, Eye, FileText, GraduationCap,
   KeyRound, Plus, Printer, SlidersHorizontal, Upload, Users, Wallet,
 } from 'lucide-react';
 import {
   useGetStaffQuery, useCreateStaffMutation, useUpdateStaffMutation, useGetSubjectsQuery,
-  useGetPayrollQuery, useGeneratePayrollMutation, useUpdatePayrollMutation, useBulkUpdatePayrollStatusMutation, useGetSettingsQuery,
-  useUploadFileMutation, useUploadFilesMutation,
+  useGetSettingsQuery, useUploadFileMutation, useUploadFilesMutation,
 } from '../../services/smsApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { pushToast } from '../../components/ui/toastSlice.js';
 import Badge from '../../components/ui/Badge.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import SearchInput from '../../components/ui/SearchInput.jsx';
-import { calculateAgeFromDob, compressImageFile, formatCNICInput, formatPakPhoneInput, formatPKR, getDocUrl, isImageDoc, karachiToday, karachiMonth, PAY_METHODS } from '../../utils/pkHelpers.js';
+import { calculateAgeFromDob, compressImageFile, formatCNICInput, formatPakPhoneInput, formatPKR, getDocUrl, isImageDoc, karachiToday, karachiMonth } from '../../utils/pkHelpers.js';
 
 export default function StaffScreen() {
   const dispatch = useDispatch();
   const { isAdmin, isPrincipalOrAdmin, isOfficeStaff, isTeacher } = useAuth();
   const canManageStaff = isPrincipalOrAdmin || isOfficeStaff;
-  const [tab, setTab] = useState(isTeacher ? 'payroll' : 'directory');
   const [showFilters, setShowFilters] = useState(false);
   const [search, setSearch] = useState('');
   const [facultyFilter, setFacultyFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('');
-  const [month, setMonth] = useState(karachiMonth());
-  const [payMethod, setPayMethod] = useState('Bank Transfer');
-  const [initPayrollStatus, setInitPayrollStatus] = useState('Pending');
-  const [payrollStatusFilter, setPayrollStatusFilter] = useState('');
-  const [editSlip, setEditSlip] = useState(null);
   const [stfModal, setStfModal] = useState(false);
   const [viewStf, setViewStf] = useState(null);
   const [editStf, setEditStf] = useState(null);
@@ -77,19 +70,14 @@ export default function StaffScreen() {
   };
 
   const { data: stfRes } = useGetStaffQuery();
-  const { data: prRes } = useGetPayrollQuery({ month: isTeacher ? '' : month });
   const { data: setRes } = useGetSettingsQuery();
   const { data: subRes } = useGetSubjectsQuery();
   const subjects = subRes?.data || [];
 
   const [createStaff, { isLoading: creatingStaff }] = useCreateStaffMutation();
   const [updateStaff] = useUpdateStaffMutation();
-  const [generatePayroll] = useGeneratePayrollMutation();
-  const [updatePayroll, { isLoading: updatingSlip }] = useUpdatePayrollMutation();
-  const [bulkUpdatePayrollStatus] = useBulkUpdatePayrollStatusMutation();
 
   const staff = stfRes?.data || [];
-  const payrolls = prRes?.data || [];
   const school = setRes?.data?.settings;
 
   const activeStaff = staff.filter((s) => s.status === 'Active');
@@ -101,8 +89,17 @@ export default function StaffScreen() {
     if (q && !(s.name || '').toLowerCase().includes(q) && !(s.employeeCode || '').toLowerCase().includes(q) && !(s.designation || '').toLowerCase().includes(q) && !(s.phone || '').toLowerCase().includes(q)) return false;
     return true;
   });
-  const filteredPayrolls = payrolls.filter((p) => (!payrollStatusFilter || p.status === payrollStatusFilter) && (!q || (p.staffName || '').toLowerCase().includes(q) || (p.employeeCode || '').toLowerCase().includes(q)));
   const monthlyLiability = activeStaff.reduce((sum, s) => sum + Number(s.basicSalary || 0) + Number(s.allowances || 0), 0);
+
+  const openSalarySlip = (s) => setSalarySlip({
+    staffName: s.name,
+    employeeCode: s.employeeCode,
+    designation: s.designation,
+    month: karachiMonth(),
+    basicSalary: Number(s.basicSalary || 0),
+    allowances: Number(s.allowances || 0),
+    netSalary: Number(s.basicSalary || 0) + Number(s.allowances || 0),
+  });
 
   // Dedicated Salary-Only View for Teachers
   if (isTeacher) {
@@ -112,125 +109,71 @@ export default function StaffScreen() {
       <div className="space-y-4 sm:space-y-5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight truncate">My Salary &amp; Payslips</h1>
-            <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">View your monthly salary package and print official salary slips</p>
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight truncate">My Salary</h1>
+            <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">View your monthly salary package and print your salary slip</p>
           </div>
+          {myProfile && (
+            <button
+              type="button"
+              onClick={() => openSalarySlip(myProfile)}
+              className="h-9 px-3.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print Slip</span>
+            </button>
+          )}
         </div>
 
-        {myProfile && (
+        {myProfile ? (
           <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0a6560] via-[#0d8a8e] to-[#0a7a7e] text-white shadow-lg">
             <div className="pointer-events-none absolute -top-16 -right-16 w-56 h-56 rounded-full bg-white/8 blur-3xl" />
             <div className="pointer-events-none absolute -bottom-20 -left-16 w-64 h-64 rounded-full bg-teal-200/8 blur-3xl" />
             <div className="relative px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
               <p className="text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase text-white/60 mb-1">Gross Monthly Salary</p>
               <p className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none">{formatPKR(myGross)}</p>
-              <p className="text-[10px] text-white/60 mt-1.5 font-mono">{myProfile.employeeCode}</p>
+              <p className="text-[10px] text-white/60 mt-1.5 font-mono">{myProfile.employeeCode} · {myProfile.designation}</p>
             </div>
             <div className="relative mx-4 sm:mx-5 border-t border-white/10" />
-            <div className="relative grid grid-cols-3 divide-x divide-white/10">
-              <div className="px-3 py-3 sm:px-4 sm:py-4">
-                <p className="text-[9px] sm:text-[10px] font-semibold text-white/60 uppercase tracking-wide mb-1">Basic</p>
-                <p className="text-xs sm:text-sm font-bold tabular-nums text-white truncate">{formatPKR(myProfile.basicSalary)}</p>
+            <div className="relative grid grid-cols-2 divide-x divide-white/10">
+              <div className="px-4 py-3 sm:py-4">
+                <p className="text-[9px] sm:text-[10px] font-semibold text-white/60 uppercase tracking-wide mb-1">Basic Salary</p>
+                <p className="text-sm sm:text-base font-bold tabular-nums text-white">{formatPKR(myProfile.basicSalary)}</p>
               </div>
-              <div className="px-3 py-3 sm:px-4 sm:py-4">
+              <div className="px-4 py-3 sm:py-4">
                 <p className="text-[9px] sm:text-[10px] font-semibold text-white/60 uppercase tracking-wide mb-1">Allowances</p>
-                <p className="text-xs sm:text-sm font-bold tabular-nums text-white truncate">{formatPKR(myProfile.allowances)}</p>
-              </div>
-              <div className="px-3 py-3 sm:px-4 sm:py-4">
-                <p className="text-[9px] sm:text-[10px] font-semibold text-white/60 uppercase tracking-wide mb-1">Slips</p>
-                <p className="text-xs sm:text-sm font-bold tabular-nums text-white truncate">{payrolls.length}</p>
+                <p className="text-sm sm:text-base font-bold tabular-nums text-white">{formatPKR(myProfile.allowances)}</p>
               </div>
             </div>
+          </div>
+        ) : (
+          <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-400">
+            No staff salary record found.
           </div>
         )}
-
-        {/* Mobile Salary Slip Cards */}
-        <div className="sm:hidden rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden divide-y divide-slate-100">
-          <div className="px-4 py-3 bg-slate-50/80 text-xs font-bold text-slate-700">My Monthly Salary Slips</div>
-          {payrolls.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">No salary slips have been issued yet.</div>
-          ) : payrolls.map((p) => (
-            <div key={p.id} className="p-4 space-y-2.5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold font-mono text-slate-900">{p.month}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{p.paymentMethod} · {p.paidAt || p.paidDate || 'Not received'}</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-sm font-black text-slate-900 tabular-nums">{formatPKR(p.netSalary)}</p>
-                  <div className="mt-1"><Badge label={p.status} /></div>
-                </div>
-              </div>
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-                <span>Basic {formatPKR(p.basicSalary)}{p.allowances > 0 ? ` · +${formatPKR(p.allowances)}` : ''}{p.deductions > 0 ? ` · -${formatPKR(p.deductions)}` : ''}</span>
-                <button type="button" onClick={() => setSalarySlip(p)} className="px-2.5 py-1 bg-primary-50 text-primary-700 rounded-lg font-semibold inline-flex items-center gap-1 cursor-pointer">
-                  <Printer className="w-3 h-3" /> Slip
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Desktop Salary Slip Table */}
-        <div className="hidden sm:block bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden text-xs">
-          <div className="px-4 py-3.5 border-b border-slate-100 font-bold text-slate-800">My Monthly Salary Slips</div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">
-                  <th className="py-3 px-4">Month</th>
-                  <th className="py-3 px-4">Basic</th>
-                  <th className="py-3 px-4">Allowances</th>
-                  <th className="py-3 px-4">Deductions</th>
-                  <th className="py-3 px-4 text-right">Net Salary</th>
-                  <th className="py-3 px-4">Method</th>
-                  <th className="py-3 px-4">Received</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Slip</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {payrolls.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3 px-4 font-mono font-semibold whitespace-nowrap">{p.month}</td>
-                    <td className="py-3 px-4 tabular-nums whitespace-nowrap">{formatPKR(p.basicSalary)}</td>
-                    <td className="py-3 px-4 tabular-nums whitespace-nowrap">{formatPKR(p.allowances)}</td>
-                    <td className="py-3 px-4 text-rose-600 tabular-nums whitespace-nowrap">{p.deductions > 0 ? `-${formatPKR(p.deductions)}` : '—'}</td>
-                    <td className="py-3 px-4 font-bold text-slate-900 text-right tabular-nums whitespace-nowrap">{formatPKR(p.netSalary)}</td>
-                    <td className="py-3 px-4 whitespace-nowrap">{p.paymentMethod}</td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">{p.paidAt || p.paidDate || '—'}</td>
-                    <td className="py-3 px-4 whitespace-nowrap"><Badge label={p.status} /></td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <button type="button" onClick={() => setSalarySlip(p)} className="text-primary-700 hover:underline inline-flex items-center gap-1 font-semibold cursor-pointer">
-                        <Printer className="w-3.5 h-3.5" /> Slip
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {payrolls.length === 0 && (
-                  <tr><td colSpan={9} className="py-10 text-center text-slate-400">No salary slips have been issued yet.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
 
         <Modal open={Boolean(salarySlip)} onClose={() => setSalarySlip(null)} title="Official Salary Slip" maxWidth="max-w-md" printable>
           {salarySlip && (
             <div className="space-y-4 text-xs">
               <div className="print-sheet border p-5 rounded-xl space-y-2.5">
-                <div className="text-center border-b pb-2">
+                <div className="text-center border-b pb-2.5">
                   <h4 className="font-bold text-sm">{school?.schoolName || 'My School'}</h4>
-                  <p className="text-[11px] text-slate-500">Salary Slip — Month: {salarySlip.month}</p>
+                  <p className="text-[11px] text-slate-500">Salary Slip — {salarySlip.month}</p>
                 </div>
-                <div className="flex justify-between"><span>Employee: <strong>{salarySlip.staffName}</strong></span><span className="font-mono">{salarySlip.employeeCode}</span></div>
+                <div className="flex justify-between"><span>Employee: <strong className="capitalize">{salarySlip.staffName}</strong></span><span className="font-mono">{salarySlip.employeeCode}</span></div>
+                {salarySlip.designation && <div className="flex justify-between"><span>Designation:</span><span className="font-medium">{salarySlip.designation}</span></div>}
                 <div className="flex justify-between"><span>Basic Salary:</span><span className="tabular-nums">{formatPKR(salarySlip.basicSalary)}</span></div>
                 <div className="flex justify-between"><span>Allowances:</span><span className="tabular-nums">{formatPKR(salarySlip.allowances)}</span></div>
-                <div className="flex justify-between"><span>Deductions:</span><span className="tabular-nums">{formatPKR(salarySlip.deductions)}</span></div>
-                <div className="p-2.5 bg-emerald-50 rounded-lg flex justify-between font-bold text-sm"><span>Net Salary ({salarySlip.paymentMethod} · {salarySlip.status})</span><span className="tabular-nums">{formatPKR(salarySlip.netSalary)}</span></div>
-                {(salarySlip.paidAt || salarySlip.paidDate) && <div className="text-[11px] text-slate-500 text-right">Received: <span className="font-mono font-semibold text-slate-700">{salarySlip.paidAt || salarySlip.paidDate}</span></div>}
+                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex justify-between font-bold text-sm text-emerald-900">
+                  <span>Net Monthly Salary</span>
+                  <span className="tabular-nums">{formatPKR(salarySlip.netSalary)}</span>
+                </div>
               </div>
-              <div className="flex justify-end no-print"><button type="button" onClick={() => window.print()} className="h-9 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold cursor-pointer">Print Salary Slip</button></div>
+              <div className="flex justify-end gap-2 no-print">
+                <button type="button" onClick={() => setSalarySlip(null)} className="h-9 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium cursor-pointer">Close</button>
+                <button type="button" onClick={() => window.print()} className="h-9 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                  <Printer className="w-3.5 h-3.5" /> Print Salary Slip
+                </button>
+              </div>
             </div>
           )}
         </Modal>
@@ -240,17 +183,15 @@ export default function StaffScreen() {
 
   const teacherCount = activeStaff.filter((s) => s.isTeacher).length;
   const supportCount = activeStaff.length - teacherCount;
-  const activeFilterCount = tab === 'directory'
-    ? (search.trim() ? 1 : 0) + (facultyFilter !== 'all' ? 1 : 0) + (statusFilter ? 1 : 0)
-    : (search.trim() ? 1 : 0) + (payrollStatusFilter ? 1 : 0);
+  const activeFilterCount = (search.trim() ? 1 : 0) + (facultyFilter !== 'all' ? 1 : 0) + (statusFilter ? 1 : 0);
 
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* ── Header ── */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight truncate">Staff &amp; Payroll</h1>
-          <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">Employees, teacher salaries, portal logins &amp; monthly slips</p>
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight truncate">Staff &amp; Salaries</h1>
+          <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">Employees, teacher salaries &amp; printable salary slips</p>
         </div>
         {canManageStaff && (
           <button
@@ -285,7 +226,7 @@ export default function StaffScreen() {
         <div className="relative grid grid-cols-3 divide-x divide-white/10">
           <button
             type="button"
-            onClick={() => { setTab('directory'); setFacultyFilter('all'); setStatusFilter('Active'); }}
+            onClick={() => { setFacultyFilter('all'); setStatusFilter('Active'); }}
             className="text-left px-3 py-2 sm:px-4 sm:py-3.5 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-1 mb-0.5">
@@ -299,7 +240,7 @@ export default function StaffScreen() {
 
           <button
             type="button"
-            onClick={() => { setTab('directory'); setFacultyFilter('teachers'); setStatusFilter('Active'); }}
+            onClick={() => { setFacultyFilter('teachers'); setStatusFilter('Active'); }}
             className="text-left px-3 py-2 sm:px-4 sm:py-3.5 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-1 mb-0.5">
@@ -313,7 +254,7 @@ export default function StaffScreen() {
 
           <button
             type="button"
-            onClick={() => { setTab('directory'); setFacultyFilter('nonteachers'); setStatusFilter('Active'); }}
+            onClick={() => { setFacultyFilter('nonteachers'); setStatusFilter('Active'); }}
             className="text-left px-3 py-2 sm:px-4 sm:py-3.5 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-1 mb-0.5">
@@ -327,73 +268,45 @@ export default function StaffScreen() {
         </div>
       </div>
 
-      {/* ── Tabs + Filter Toggle ── */}
+      {/* ── Search & Filter Bar (Staff & Salaries only) ── */}
       <div className="flex items-center gap-2 no-print">
-        <div className="flex gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 flex-1 sm:flex-none min-w-0">
-          {[
-            { id: 'directory', label: 'Staff & Salaries', count: staff.length, Icon: Users },
-            { id: 'payroll', label: 'Payroll & Slips', count: payrolls.length, Icon: FileText },
-          ].map(({ id, label, count, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`flex-1 sm:flex-none px-2.5 sm:px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${tab === id
-                ? 'bg-white text-primary-700 shadow-sm ring-1 ring-black/5'
-                : 'text-slate-500 hover:text-slate-800'
-                }`}
-            >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{label}</span>
-              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none tabular-nums hidden sm:inline ${tab === id ? 'bg-primary-100 text-primary-700' : 'bg-slate-200 text-slate-500'
-                }`}>{count}</span>
-            </button>
-          ))}
-        </div>
-
+        <SearchInput
+          className="flex-1"
+          placeholder="Search name, code, designation, phone..."
+          value={search}
+          onChange={setSearch}
+        />
         <button
           type="button"
           onClick={() => setShowFilters((v) => !v)}
           aria-expanded={showFilters}
-          title="Search & Filters"
-          className={`relative h-[42px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all shrink-0 sm:ml-auto ${showFilters || activeFilterCount > 0
+          title="Filters"
+          className={`relative h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all shrink-0 ${showFilters || activeFilterCount > (search.trim() ? 1 : 0)
             ? 'bg-primary-600 text-white border-primary-600 shadow-sm'
             : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 shadow-sm'
             }`}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Filters</span>
-          {activeFilterCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none bg-white/25 text-white tabular-nums">
-              {activeFilterCount}
-            </span>
-          )}
         </button>
       </div>
 
-      {tab === 'directory' && (
-        <div className="space-y-3">
-          {/* Expandable Filters */}
-          {showFilters && (
-            <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-xs shadow-sm no-print">
-              <SearchInput
-                className="col-span-2"
-                placeholder="Search name, code, designation, phone..."
-                value={search}
-                onChange={setSearch}
-              />
-              <select value={facultyFilter} onChange={(e) => setFacultyFilter(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary-400">
-                <option value="all">All Staff</option>
-                <option value="teachers">Teachers</option>
-                <option value="nonteachers">Support Staff</option>
-              </select>
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary-400">
-                <option value="">All Status</option>
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-            </div>
-          )}
+      <div className="space-y-3">
+        {/* Expandable Filters */}
+        {showFilters && (
+          <div className="bg-white border border-slate-200 rounded-2xl p-3 grid grid-cols-2 gap-2.5 text-xs shadow-sm no-print">
+            <select value={facultyFilter} onChange={(e) => setFacultyFilter(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary-400">
+              <option value="all">All Staff</option>
+              <option value="teachers">Teachers</option>
+              <option value="nonteachers">Support Staff</option>
+            </select>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary-400">
+              <option value="">All Status</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+        )}
 
           {/* Mobile Staff Cards */}
           <div className="sm:hidden rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden divide-y divide-slate-100">
@@ -441,6 +354,14 @@ export default function StaffScreen() {
                       Basic {formatPKR(s.basicSalary)}{Number(s.allowances) > 0 ? ` · +${formatPKR(s.allowances)}` : ''}
                     </span>
                     <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openSalarySlip(s)}
+                        className="h-8 px-2.5 rounded-lg bg-primary-50 hover:bg-primary-100 text-primary-700 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        title="Print Salary Slip"
+                      >
+                        <Printer className="w-3.5 h-3.5" /> Print
+                      </button>
                       <button
                         type="button"
                         onClick={() => setViewStf(s)}
@@ -509,7 +430,8 @@ export default function StaffScreen() {
                       <td className="py-3.5 px-4 text-right font-bold tabular-nums whitespace-nowrap text-slate-900">{formatPKR(Number(s.basicSalary) + Number(s.allowances || 0))}</td>
                       <td className="py-3.5 px-4 whitespace-nowrap"><Badge label={s.status} /></td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
-                        <div className="inline-flex items-center gap-0.5">
+                        <div className="inline-flex items-center gap-1">
+                          <button type="button" onClick={() => openSalarySlip(s)} title="Print Salary Slip" className="h-8 px-2.5 rounded-lg bg-primary-50 hover:bg-primary-100 text-primary-700 inline-flex items-center gap-1 font-semibold cursor-pointer transition-colors"><Printer className="w-3.5 h-3.5" /> Print</button>
                           <button type="button" onClick={() => setViewStf(s)} title="View Details" className="w-8 h-8 rounded-lg text-slate-400 hover:text-primary-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"><Eye className="w-4 h-4" /></button>
                           {canManageStaff && (
                             <button type="button" onClick={() => setEditStf({ ...s })} title="Edit Staff" className="w-8 h-8 rounded-lg text-slate-400 hover:text-primary-700 hover:bg-primary-50 flex items-center justify-center cursor-pointer transition-colors"><Edit className="w-4 h-4" /></button>
@@ -523,308 +445,6 @@ export default function StaffScreen() {
             </div>
           </div>
         </div>
-      )}
-
-      {tab === 'payroll' && (prRes?.onLeaveHeld || []).length > 0 && (
-        <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <div>
-              <div className="font-bold text-amber-900">Staff on Leave — Salary Slips Held ({prRes.onLeaveHeld.length})</div>
-              <div className="text-[11px] text-amber-800">Auto-payroll skips staff on approved leave. You can release a slip manually if needed.</div>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {prRes.onLeaveHeld.map((h) => (
-              <div key={h.staffId} className="bg-white border border-amber-200 rounded-xl p-3 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-bold text-slate-900 truncate">{h.staffName} <span className="font-mono text-[10px] text-slate-400">({h.employeeCode})</span></div>
-                  <div className="text-[11px] text-amber-800 truncate">{h.leaveType} · {h.fromDate} to {h.toDate}</div>
-                </div>
-                {isPrincipalOrAdmin && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await generatePayroll({ month, staffId: h.staffId, includeOnLeave: true, status: 'Pending' }).unwrap();
-                        dispatch(pushToast({ message: `Released salary slip for ${h.staffName}.` }));
-                      } catch { }
-                    }}
-                    className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-semibold shrink-0 cursor-pointer transition-colors"
-                  >
-                    Release Slip
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === 'payroll' && (
-        <div className="space-y-3 text-xs">
-          {/* Compact Month + Run Payroll Bar */}
-          <div className="bg-white border border-slate-200 p-2.5 sm:px-3.5 sm:py-3 rounded-2xl shadow-sm flex items-center gap-2 sm:gap-3">
-            <input
-              type="month"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              aria-label="Payroll Month"
-              className="flex-1 sm:flex-none sm:w-44 h-9 px-3 border border-slate-200 rounded-xl bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-400 font-semibold text-slate-700"
-            />
-            <span className="hidden md:inline text-[11px] text-slate-400 truncate">
-              {payMethod} · {initPayrollStatus === 'Paid' ? 'Starts Paid' : 'Starts Pending'}
-            </span>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  const r = await generatePayroll({ month, paymentMethod: payMethod, status: initPayrollStatus }).unwrap();
-                  dispatch(pushToast({ message: `Generated ${r.data.created} salary record(s) for ${month} (${initPayrollStatus}).` }));
-                } catch { }
-              }}
-              className="h-9 px-3.5 sm:px-4 sm:ml-auto bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white font-semibold rounded-xl shadow-sm cursor-pointer transition-colors inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Run Payroll</span>
-            </button>
-          </div>
-
-          {/* Expandable Search & Payroll Defaults */}
-          {showFilters && (
-            <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 shadow-sm no-print">
-              <SearchInput
-                className="col-span-2"
-                placeholder="Search employee name or code..."
-                value={search}
-                onChange={setSearch}
-              />
-              <select
-                value={payMethod}
-                onChange={(e) => setPayMethod(e.target.value)}
-                aria-label="Default Payment Method"
-                className="px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary-400"
-              >
-                {PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-              <select
-                value={initPayrollStatus}
-                onChange={(e) => setInitPayrollStatus(e.target.value)}
-                aria-label="Initial Payroll Status"
-                className="px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary-400"
-              >
-                <option value="Pending">Start Pending</option>
-                <option value="Paid">Start Paid</option>
-              </select>
-            </div>
-          )}
-
-          {/* Status Filter + Bulk Actions — single compact row on mobile, zero scrollbar */}
-          {payrolls.length > 0 && (
-            <div className="flex items-center justify-between gap-2">
-              {/* Mobile: compact status dropdown */}
-              <select
-                value={payrollStatusFilter}
-                onChange={(e) => setPayrollStatusFilter(e.target.value)}
-                aria-label="Filter payroll status"
-                className="sm:hidden flex-1 min-w-0 h-9 px-2.5 border border-slate-200 rounded-xl bg-white text-xs font-semibold text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
-              >
-                <option value="">All ({payrolls.length})</option>
-                {['Pending', 'Paid', 'Delivered', 'On Hold'].map((st) => (
-                  <option key={st} value={st}>
-                    {st} ({payrolls.filter((p) => p.status === st).length})
-                  </option>
-                ))}
-              </select>
-
-              {/* Desktop: crisp wrapping status pills */}
-              <div className="hidden sm:flex flex-wrap items-center gap-1.5">
-                {['', 'Pending', 'Paid', 'Delivered', 'On Hold'].map((st) => {
-                  const cnt = st ? payrolls.filter((p) => p.status === st).length : payrolls.length;
-                  return (
-                    <button
-                      key={st || 'ALL'}
-                      type="button"
-                      onClick={() => setPayrollStatusFilter(st)}
-                      className={`px-3 py-1.5 rounded-xl font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
-                        payrollStatusFilter === st
-                          ? 'bg-primary-600 text-white border-primary-600 shadow-sm'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      {st || 'All'} <span className={payrollStatusFilter === st ? 'text-white/80' : 'text-slate-400'}>({cnt})</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {isPrincipalOrAdmin && (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        const r = await bulkUpdatePayrollStatus({ month, status: 'Paid' }).unwrap();
-                        dispatch(pushToast({ message: `Marked ${r.data.updated} slip(s) as Paid.` }));
-                      } catch { }
-                    }}
-                    title="Mark All Paid"
-                    className="h-9 px-2.5 sm:px-3 rounded-xl bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
-                  >
-                    <CheckCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span className="sm:hidden">Paid</span>
-                    <span className="hidden sm:inline">Mark All Paid</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        const r = await bulkUpdatePayrollStatus({ month, status: 'Delivered' }).unwrap();
-                        dispatch(pushToast({ message: `Marked ${r.data.updated} slip(s) as Delivered.` }));
-                      } catch { }
-                    }}
-                    title="Mark All Delivered"
-                    className="h-9 px-2.5 sm:px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
-                  >
-                    <CheckCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span className="sm:hidden">Delivered</span>
-                    <span className="hidden sm:inline">Mark All Delivered</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Mobile Payroll Cards */}
-          <div className="sm:hidden rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden divide-y divide-slate-100">
-            {filteredPayrolls.length === 0 ? (
-              <div className="py-10 px-4 text-center text-slate-400">No payroll records found for {month}. Click &quot;Run Payroll&quot; above.</div>
-            ) : filteredPayrolls.map((p) => (
-              <div key={p.id} className="p-4 space-y-2.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className="text-sm font-bold text-slate-900 capitalize truncate">{p.staffName}</p>
-                      <span className="text-[10px] font-mono font-semibold text-primary-700 bg-primary-50 px-1.5 py-0.5 rounded shrink-0">{p.employeeCode}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{p.paymentMethod} · {p.paidAt || p.paidDate || 'Not received'}</p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="text-sm font-black text-slate-900 tabular-nums">{formatPKR(p.netSalary)}</p>
-                    <p className="text-[10px] text-slate-400 tabular-nums mt-0.5">
-                      Basic {formatPKR(p.basicSalary)}{p.deductions > 0 ? ` · -${formatPKR(p.deductions)}` : ''}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                  {isPrincipalOrAdmin ? (
-                    <select
-                      value={p.status}
-                      onChange={async (e) => {
-                        try {
-                          await updatePayroll({ id: p.id, status: e.target.value }).unwrap();
-                          dispatch(pushToast({ message: `${p.staffName} salary marked as ${e.target.value}.` }));
-                        } catch (err) {
-                          dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Status update failed.' }));
-                        }
-                      }}
-                      className="h-8 px-2.5 border border-slate-200 rounded-lg bg-white text-[11px] font-semibold"
-                    >
-                      <option value="Pending">Pending</option>
-                      <option value="Paid">Paid</option>
-                      <option value="Delivered">Delivered</option>
-                      <option value="On Hold">On Hold</option>
-                    </select>
-                  ) : (
-                    <Badge label={p.status} />
-                  )}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {isPrincipalOrAdmin && (
-                      <button type="button" onClick={() => setEditSlip({ ...p })} className="w-8 h-8 rounded-lg text-slate-500 hover:text-primary-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer" title="Edit Salary Slip">
-                        <Edit className="w-4 h-4" />
-                      </button>
-                    )}
-                    <button type="button" onClick={() => setSalarySlip(p)} className="h-8 px-2.5 bg-primary-50 text-primary-700 rounded-lg font-semibold inline-flex items-center gap-1 cursor-pointer">
-                      <Printer className="w-3.5 h-3.5" /> Slip
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Desktop Payroll Table */}
-          <div className="hidden sm:block bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-            <div className="overflow-x-auto thin-scroll">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">
-                    <th className="py-3.5 px-3">Code</th>
-                    <th className="py-3.5 px-3">Employee</th>
-                    <th className="py-3.5 px-3 text-right">Basic</th>
-                    <th className="py-3.5 px-3 text-right">Allowances</th>
-                    <th className="py-3.5 px-3 text-right">Deductions</th>
-                    <th className="py-3.5 px-3 text-right">Net Salary</th>
-                    <th className="py-3.5 px-3">Method</th>
-                    <th className="py-3.5 px-3">Received</th>
-                    <th className="py-3.5 px-3">Status</th>
-                    <th className="py-3.5 px-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredPayrolls.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-3 font-mono text-[11px] whitespace-nowrap">{p.employeeCode}</td>
-                      <td className="py-3 px-3 font-semibold max-w-[160px] truncate" title={p.staffName}>{p.staffName}</td>
-                      <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">{formatPKR(p.basicSalary)}</td>
-                      <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">{formatPKR(p.allowances)}</td>
-                      <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap text-rose-600">{p.deductions > 0 ? `-${formatPKR(p.deductions)}` : '—'}</td>
-                      <td className="py-3 px-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">{formatPKR(p.netSalary)}</td>
-                      <td className="py-3 px-3 whitespace-nowrap">{p.paymentMethod}</td>
-                      <td className="py-3 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">{p.paidAt || p.paidDate || '—'}</td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        {isPrincipalOrAdmin ? (
-                          <select
-                            value={p.status}
-                            onChange={async (e) => {
-                              try {
-                                await updatePayroll({ id: p.id, status: e.target.value }).unwrap();
-                                dispatch(pushToast({ message: `${p.staffName} salary marked as ${e.target.value}.` }));
-                              } catch (err) {
-                                dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Status update failed.' }));
-                              }
-                            }}
-                            className="px-2 py-1 border border-slate-200 rounded-lg bg-white text-[11px] font-semibold"
-                          >
-                            <option value="Pending">Pending</option>
-                            <option value="Paid">Paid</option>
-                            <option value="Delivered">Delivered</option>
-                            <option value="On Hold">On Hold</option>
-                          </select>
-                        ) : (
-                          <Badge label={p.status} />
-                        )}
-                      </td>
-                      <td className="py-3 px-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          {isPrincipalOrAdmin && (
-                            <button type="button" onClick={() => setEditSlip({ ...p })} className="w-7 h-7 rounded-lg text-slate-400 hover:text-primary-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer" title="Edit Salary Slip">
-                              <Edit className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          <button type="button" onClick={() => setSalarySlip(p)} className="text-primary-700 hover:underline inline-flex items-center gap-1 font-semibold cursor-pointer">
-                            <Printer className="w-3.5 h-3.5" /> Slip
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredPayrolls.length === 0 && <tr><td colSpan={10} className="py-10 text-center text-slate-400">No payroll records found for {month}. Click &quot;Run Payroll&quot; above.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Add Staff Modal (AdmissionScreen style) */}
       <Modal open={stfModal} onClose={() => setStfModal(false)} title="Add New Staff Member" maxWidth="max-w-2xl">
@@ -848,7 +468,7 @@ export default function StaffScreen() {
                   dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Failed to add staff member.' }));
                 }
               }}
-              className="space-y-4 text-xs max-h-[78vh] overflow-y-auto pr-0.5"
+              className="space-y-4 text-xs"
             >
               {/* Section 1: Staff & Role Details */}
               <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
@@ -1176,7 +796,7 @@ export default function StaffScreen() {
             ['Address', viewStf.address || '—'],
           ];
           return (
-            <div className="space-y-4 text-xs max-h-[78vh] overflow-y-auto pr-0.5">
+            <div className="space-y-4 text-xs">
               {/* Profile Header */}
               <div className="flex items-start gap-3.5">
                 <div className="w-14 h-14 rounded-2xl bg-primary-50 border border-primary-200 text-primary-700 overflow-hidden flex items-center justify-center shrink-0">
@@ -1262,6 +882,13 @@ export default function StaffScreen() {
                 >
                   Close
                 </button>
+                <button
+                  type="button"
+                  onClick={() => openSalarySlip(viewStf)}
+                  className="flex-1 sm:flex-none h-10 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Print Slip
+                </button>
                 {isPrincipalOrAdmin && (
                   <button
                     type="button"
@@ -1279,235 +906,312 @@ export default function StaffScreen() {
 
       {/* Edit Staff Modal */}
       <Modal open={Boolean(editStf)} onClose={() => setEditStf(null)} title="Edit Staff Profile & Salary" maxWidth="max-w-2xl">
-        {editStf && (
-          <form onSubmit={async (e) => { e.preventDefault(); try { await updateStaff(editStf).unwrap(); dispatch(pushToast({ message: 'Staff updated.' })); setEditStf(null); } catch { } }} className="space-y-3 text-xs max-h-[78vh] overflow-y-auto pr-1">
-            <div className="flex items-center gap-4 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-              <div className="w-14 h-14 rounded-full bg-white border border-slate-300 overflow-hidden flex items-center justify-center shrink-0">
-                {editStf.photoUrl ? (
-                  <img src={editStf.photoUrl} alt={editStf.name} className="w-full h-full object-cover" />
-                ) : (
-                  <Camera className="w-5 h-5 text-slate-400" />
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <label className="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1">
-                  <Upload className="w-3 h-3" /> Change Photo
-                  <input type="file" accept="image/*" className="hidden" onChange={(e) => handlePhotoUpload(e.target.files?.[0], setEditStf)} />
-                </label>
-                {editStf.photoUrl && (
-                  <button type="button" onClick={() => setEditStf((p) => ({ ...p, photoUrl: '' }))} className="text-rose-600 hover:underline font-semibold">
-                    Remove
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Full Name *</label>
-                <input type="text" required value={editStf.name} onChange={(e) => setEditStf({ ...editStf, name: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Father Name</label>
-                <input type="text" value={editStf.fatherName || ''} onChange={(e) => setEditStf({ ...editStf, fatherName: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Designation *</label>
-                <input type="text" required value={editStf.designation} onChange={(e) => setEditStf({ ...editStf, designation: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Qualification</label>
-                <input type="text" value={editStf.qualification || ''} onChange={(e) => setEditStf({ ...editStf, qualification: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Primary Phone *</label>
-                <input type="text" required maxLength={15} value={editStf.phone || ''} onChange={(e) => setEditStf({ ...editStf, phone: formatPakPhoneInput(e.target.value) })} className="w-full px-3 py-2 border rounded-lg" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Secondary Phone</label>
-                <input type="text" maxLength={15} value={editStf.secondaryPhone || ''} onChange={(e) => setEditStf({ ...editStf, secondaryPhone: formatPakPhoneInput(e.target.value) })} className="w-full px-3 py-2 border rounded-lg" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">CNIC</label>
-                <input type="text" maxLength={15} value={editStf.cnic || ''} onChange={(e) => setEditStf({ ...editStf, cnic: formatCNICInput(e.target.value) })} className="w-full px-3 py-2 border rounded-lg font-mono" />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">DOB</label>
-                  <input type="date" max={karachiToday()} value={editStf.dob || ''} onChange={(e) => setEditStf({ ...editStf, dob: e.target.value, age: calculateAgeFromDob(e.target.value) })} className="w-full px-3 py-2 border rounded-lg" />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Age</label>
-                  <input type="number" min={18} max={90} value={editStf.age || ''} onChange={(e) => setEditStf({ ...editStf, age: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
-                </div>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Address</label>
-                <input type="text" value={editStf.address || ''} onChange={(e) => setEditStf({ ...editStf, address: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Basic Salary (Rs. / Month) *</label>
-                <input type="number" min={0} required value={editStf.basicSalary} onChange={(e) => setEditStf({ ...editStf, basicSalary: Number(e.target.value) })} className="w-full px-3 py-2 border rounded-lg" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Monthly Allowances (Rs.)</label>
-                <input type="number" min={0} value={editStf.allowances} onChange={(e) => setEditStf({ ...editStf, allowances: Number(e.target.value) })} className="w-full px-3 py-2 border rounded-lg" />
-              </div>
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Status</label>
-              <select value={editStf.status} onChange={(e) => setEditStf({ ...editStf, status: e.target.value })} className="w-full px-3 py-2 border rounded-lg bg-white"><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
-            </div>
-            {editStf.isTeacher && subjects.length > 0 && (
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                <div className="text-[11px] font-semibold text-slate-700">Assigned Subjects ({(editStf.assignedSubjects || []).length} selected)</div>
-                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
-                  {subjects.map((sub) => {
-                    const cur = editStf.assignedSubjects || [];
-                    const selected = cur.includes(sub.id);
-                    return (
-                      <button
-                        key={sub.id}
-                        type="button"
-                        onClick={() => setEditStf({ ...editStf, assignedSubjects: selected ? cur.filter((id) => id !== sub.id) : [...cur, sub.id] })}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${selected ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-slate-600 border-slate-300 hover:border-primary-400'}`}
-                      >
-                        {sub.name} ({sub.code})
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-slate-700">Documents &amp; Certificates</span>
-                <label className="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1">
-                  <Upload className="w-3 h-3" /> Add Document(s)
-                  <input type="file" accept="image/*,.pdf" multiple className="hidden" onChange={(e) => handleDocsUpload(e.target.files, setEditStf)} />
-                </label>
-              </div>
-              {(editStf.documents || []).length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {editStf.documents.map((doc) => (
-                    <div key={doc.id} className="relative w-20 border rounded-lg bg-white p-1 text-center">
-                      {isImageDoc(doc) ? (
-                        <img src={getDocUrl(doc)} alt={doc.name} className="w-full h-12 object-cover rounded" />
-                      ) : (
-                        <div className="w-full h-12 flex items-center justify-center bg-slate-100 rounded"><FileText className="w-5 h-5 text-slate-500" /></div>
-                      )}
-                      <div className="text-[9px] truncate mt-0.5 text-slate-600">{doc.name}</div>
-                      <button
-                        type="button"
-                        onClick={() => setEditStf((p) => ({ ...p, documents: p.documents.filter((d) => d.id !== doc.id) }))}
-                        className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px]"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="flex justify-end gap-2"><button type="button" onClick={() => setEditStf(null)} className="px-4 py-2 bg-slate-100 rounded-lg">Cancel</button><button type="submit" className="px-4 py-2 bg-primary-600 text-white rounded-lg font-semibold">Save Changes</button></div>
-          </form>
-        )}
-      </Modal>
+        {editStf && (() => {
+          const inputCls = 'w-full px-3 py-2.5 sm:py-2 border border-slate-200 rounded-xl sm:rounded-lg bg-white text-slate-800 placeholder:text-slate-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none transition-all';
+          const labelCls = 'block text-[11px] font-semibold text-slate-600 mb-1';
+          const reqStar = <span className="text-rose-500 ml-0.5">*</span>;
+          const grossPreview = Number(editStf.basicSalary || 0) + Number(editStf.allowances || 0);
 
-      {/* Edit Salary Slip Modal */}
-      <Modal open={Boolean(editSlip)} onClose={() => setEditSlip(null)} title={`Edit Salary Slip — ${editSlip?.staffName || ''}`} maxWidth="max-w-md">
-        {editSlip && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                await updatePayroll({
-                  id: editSlip.id,
-                  basicSalary: Number(editSlip.basicSalary),
-                  allowances: Number(editSlip.allowances || 0),
-                  bonus: Number(editSlip.bonus || 0),
-                  deductions: Number(editSlip.deductions || 0),
-                  paymentMethod: editSlip.paymentMethod,
-                  status: editSlip.status,
-                  remarks: editSlip.remarks || '',
-                }).unwrap();
-                dispatch(pushToast({ message: `Salary slip updated for ${editSlip.staffName}.` }));
-                setEditSlip(null);
-              } catch (err) {
-                dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Could not update slip.' }));
-              }
-            }}
-            className="space-y-3 text-xs"
-          >
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Basic Salary (Rs.)</label>
-                <input type="number" min={0} required value={editSlip.basicSalary} onChange={(e) => setEditSlip({ ...editSlip, basicSalary: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+          return (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  await updateStaff(editStf).unwrap();
+                  dispatch(pushToast({ message: 'Staff updated.' }));
+                  setEditStf(null);
+                } catch { }
+              }}
+              className="space-y-4 text-xs"
+            >
+              {/* Section 1: Staff & Role Details */}
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-primary-50/70 border-b border-primary-100">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-6 h-6 rounded-lg bg-primary-600 text-white flex items-center justify-center shrink-0">
+                      <Briefcase className="w-3.5 h-3.5" />
+                    </span>
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-primary-900">Staff &amp; Role Details</h3>
+                  </div>
+                  {editStf.employeeCode && (
+                    <span className="text-[10px] font-mono font-semibold text-primary-700 bg-white border border-primary-200 px-2 py-0.5 rounded-full shrink-0">
+                      {editStf.employeeCode}
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-4 space-y-3.5">
+                  {/* Face Photo Row */}
+                  <div className="flex items-center gap-3.5 p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl">
+                    <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                      {editStf.photoUrl ? (
+                        <img src={editStf.photoUrl} alt={editStf.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <Camera className="w-5 h-5 text-slate-400" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-slate-800">Profile Photo</p>
+                      <p className="text-[10px] text-slate-400 mb-1.5">Passport-size JPG or PNG</p>
+                      <div className="flex items-center gap-2">
+                        <label className="h-7 px-2.5 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg font-semibold text-slate-700 cursor-pointer inline-flex items-center gap-1 transition-colors">
+                          <Upload className="w-3 h-3" /> Change Photo
+                          <input type="file" accept="image/*" className="hidden" onChange={(e) => handlePhotoUpload(e.target.files?.[0], setEditStf)} />
+                        </label>
+                        {editStf.photoUrl && (
+                          <button type="button" onClick={() => setEditStf((p) => ({ ...p, photoUrl: '' }))} className="text-rose-600 hover:underline font-semibold cursor-pointer">
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Status Segmented Pills */}
+                  <div>
+                    <label className={labelCls}>Employment Status</label>
+                    <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+                      {['Active', 'Inactive'].map((st) => {
+                        const active = editStf.status === st;
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => setEditStf({ ...editStf, status: st })}
+                            className={`py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
+                              active ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className={labelCls}>Full Name{reqStar}</label>
+                      <input type="text" required value={editStf.name} onChange={(e) => setEditStf({ ...editStf, name: e.target.value })} className={inputCls} />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className={labelCls}>Designation{reqStar}</label>
+                      <input type="text" required value={editStf.designation} onChange={(e) => setEditStf({ ...editStf, designation: e.target.value })} className={inputCls} />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className={labelCls}>Qualification</label>
+                      <input type="text" placeholder="e.g., M.Sc Physics, B.Ed" value={editStf.qualification || ''} onChange={(e) => setEditStf({ ...editStf, qualification: e.target.value })} className={inputCls} />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className={labelCls}>Gender</label>
+                      <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+                        {['Male', 'Female'].map((g) => (
+                          <button
+                            key={g}
+                            type="button"
+                            onClick={() => setEditStf({ ...editStf, gender: g })}
+                            className={`py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                              (editStf.gender || 'Male') === g ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {g}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="col-span-1">
+                      <label className={labelCls}>Date of Birth</label>
+                      <input
+                        type="date"
+                        max={karachiToday()}
+                        value={editStf.dob || ''}
+                        onChange={(e) => setEditStf({ ...editStf, dob: e.target.value, age: calculateAgeFromDob(e.target.value) })}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div className="col-span-1">
+                      <label className={labelCls}>Age (Years)</label>
+                      <input type="number" min={18} max={90} placeholder="Auto from DOB" value={editStf.age || ''} onChange={(e) => setEditStf({ ...editStf, age: e.target.value })} className={inputCls} />
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Allowances (Rs.)</label>
-                <input type="number" min={0} value={editSlip.allowances || 0} onChange={(e) => setEditSlip({ ...editSlip, allowances: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+
+              {/* Section 2: Contact & Address */}
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                <div className="flex items-center gap-2 px-4 py-2.5 bg-sky-50/80 border-b border-sky-100">
+                  <span className="w-6 h-6 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0">
+                    <Users className="w-3.5 h-3.5" />
+                  </span>
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-sky-900">Contact &amp; Address</h3>
+                </div>
+                <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className={labelCls}>Father Name</label>
+                    <input type="text" placeholder="e.g., Muhammad Tariq" value={editStf.fatherName || ''} onChange={(e) => setEditStf({ ...editStf, fatherName: e.target.value })} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>CNIC</label>
+                    <input type="text" inputMode="numeric" maxLength={15} placeholder="34201-1234567-1" value={editStf.cnic || ''} onChange={(e) => setEditStf({ ...editStf, cnic: formatCNICInput(e.target.value) })} className={`${inputCls} font-mono`} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Primary Phone / WhatsApp{reqStar}</label>
+                    <input type="text" required inputMode="tel" maxLength={15} placeholder="+92 300 1234567" value={editStf.phone || ''} onChange={(e) => setEditStf({ ...editStf, phone: formatPakPhoneInput(e.target.value) })} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Emergency / Secondary Phone</label>
+                    <input type="text" inputMode="tel" maxLength={15} placeholder="+92 321 7654321" value={editStf.secondaryPhone || ''} onChange={(e) => setEditStf({ ...editStf, secondaryPhone: formatPakPhoneInput(e.target.value) })} className={inputCls} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelCls}>Home Address</label>
+                    <input type="text" placeholder="House / Street / Mohalla / City" value={editStf.address || ''} onChange={(e) => setEditStf({ ...editStf, address: e.target.value })} className={inputCls} />
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Bonus (Rs.)</label>
-                <input type="number" min={0} value={editSlip.bonus || 0} onChange={(e) => setEditSlip({ ...editSlip, bonus: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+
+              {/* Section 3: Salary & Assigned Subjects */}
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                <div className="flex items-center gap-2 px-4 py-2.5 bg-emerald-50/80 border-b border-emerald-100">
+                  <span className="w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                    <Wallet className="w-3.5 h-3.5" />
+                  </span>
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">Salary Package{editStf.isTeacher ? ' & Subjects' : ''}</h3>
+                </div>
+                <div className="p-4 space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelCls}>Basic Salary (Rs.){reqStar}</label>
+                      <input type="number" min={0} required value={editStf.basicSalary} onChange={(e) => setEditStf({ ...editStf, basicSalary: Number(e.target.value) })} className={`${inputCls} tabular-nums`} />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Allowances (Rs.)</label>
+                      <input type="number" min={0} value={editStf.allowances} onChange={(e) => setEditStf({ ...editStf, allowances: Number(e.target.value) })} className={`${inputCls} tabular-nums`} />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100 text-[11px]">
+                    <span className="text-emerald-800 font-medium">Gross Monthly Salary</span>
+                    <span className="font-black text-emerald-800 font-mono text-sm tabular-nums">{formatPKR(grossPreview)}</span>
+                  </div>
+                  {editStf.isTeacher && subjects.length > 0 && (
+                    <div className="pt-2 border-t border-slate-100 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-slate-600">Assigned Subjects</span>
+                        <span className="text-[10px] font-semibold text-primary-700 bg-primary-50 px-2 py-0.5 rounded-full">
+                          {(editStf.assignedSubjects || []).length} selected
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {subjects.map((sub) => {
+                          const cur = editStf.assignedSubjects || [];
+                          const selected = cur.includes(sub.id);
+                          return (
+                            <button
+                              key={sub.id}
+                              type="button"
+                              onClick={() => setEditStf({ ...editStf, assignedSubjects: selected ? cur.filter((id) => id !== sub.id) : [...cur, sub.id] })}
+                              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                selected
+                                  ? 'bg-primary-600 text-white border-primary-600 shadow-sm'
+                                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-primary-400 hover:bg-white'
+                              }`}
+                            >
+                              {sub.name} <span className={selected ? 'text-white/75' : 'text-slate-400'}>({sub.code})</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Deductions (Rs.)</label>
-                <input type="number" min={0} value={editSlip.deductions || 0} onChange={(e) => setEditSlip({ ...editSlip, deductions: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+
+              {/* Section 4: Documents & Certificates */}
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 border-b border-slate-200/80">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-6 h-6 rounded-lg bg-slate-700 text-white flex items-center justify-center shrink-0">
+                      <FileText className="w-3.5 h-3.5" />
+                    </span>
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 truncate">Documents &amp; Certificates</h3>
+                  </div>
+                  <label className="h-7 px-2.5 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg font-semibold text-slate-700 cursor-pointer inline-flex items-center gap-1 shrink-0 transition-colors">
+                    <Upload className="w-3 h-3" /> Add
+                    <input type="file" accept="image/*,.pdf" multiple className="hidden" onChange={(e) => handleDocsUpload(e.target.files, setEditStf)} />
+                  </label>
+                </div>
+                <div className="p-4">
+                  {(editStf.documents || []).length === 0 ? (
+                    <p className="text-[11px] text-slate-400 text-center py-2">Optional — upload CNIC, degrees, or experience letters (JPG, PNG, PDF).</p>
+                  ) : (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                      {editStf.documents.map((doc) => (
+                        <div key={doc.id} className="relative border border-slate-200 rounded-xl bg-slate-50 p-1.5 text-center">
+                          {isImageDoc(doc) ? (
+                            <img src={getDocUrl(doc)} alt={doc.name} className="w-full h-14 object-cover rounded-lg" />
+                          ) : (
+                            <div className="w-full h-14 flex items-center justify-center bg-slate-100 rounded-lg"><FileText className="w-5 h-5 text-slate-500" /></div>
+                          )}
+                          <div className="text-[9px] truncate mt-1 text-slate-600">{doc.name}</div>
+                          <button
+                            type="button"
+                            onClick={() => setEditStf((p) => ({ ...p, documents: p.documents.filter((d) => d.id !== doc.id) }))}
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs shadow-sm cursor-pointer"
+                            title="Remove"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Payment Method</label>
-                <select value={editSlip.paymentMethod} onChange={(e) => setEditSlip({ ...editSlip, paymentMethod: e.target.value })} className="w-full px-3 py-2 border rounded-lg bg-white">
-                  {PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
+
+              {/* Footer Actions */}
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEditStf(null)}
+                  className="flex-1 sm:flex-none h-10 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold cursor-pointer transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 sm:flex-none h-10 px-5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold shadow-sm cursor-pointer transition-colors"
+                >
+                  Save Changes
+                </button>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Salary Status</label>
-                <select value={editSlip.status} onChange={(e) => setEditSlip({ ...editSlip, status: e.target.value })} className="w-full px-3 py-2 border rounded-lg bg-white">
-                  <option value="Pending">Pending</option>
-                  <option value="Paid">Paid</option>
-                  <option value="Delivered">Delivered</option>
-                  <option value="On Hold">On Hold</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Remarks / Delivery Note</label>
-              <input type="text" value={editSlip.remarks || ''} onChange={(e) => setEditSlip({ ...editSlip, remarks: e.target.value })} placeholder="e.g. Bank ref or cash handed over" className="w-full px-3 py-2 border rounded-lg" />
-            </div>
-            <div className="p-2.5 bg-slate-50 rounded-lg flex justify-between font-bold">
-              <span>Net Payable:</span>
-              <span className="text-primary-700">
-                {formatPKR(Math.max(0, Number(editSlip.basicSalary || 0) + Number(editSlip.allowances || 0) + Number(editSlip.bonus || 0) - Number(editSlip.deductions || 0)))}
-              </span>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setEditSlip(null)} className="px-4 py-2 bg-slate-100 rounded-lg">Cancel</button>
-              <button type="submit" disabled={updatingSlip} className="px-4 py-2 bg-primary-600 text-white rounded-lg font-semibold">
-                {updatingSlip ? 'Saving...' : 'Save Slip'}
-              </button>
-            </div>
-          </form>
-        )}
+            </form>
+          );
+        })()}
       </Modal>
 
       {/* Printable Salary Slip */}
       <Modal open={Boolean(salarySlip)} onClose={() => setSalarySlip(null)} title="Official Salary Slip" maxWidth="max-w-md" printable>
         {salarySlip && (
           <div className="space-y-4 text-xs">
-            <div className="print-sheet border p-5 rounded-lg space-y-2.5">
-              <div className="text-center border-b pb-2">
+            <div className="print-sheet border p-5 rounded-xl space-y-2.5">
+              <div className="text-center border-b pb-2.5">
                 <h4 className="font-bold text-sm">{school?.schoolName || 'My School'}</h4>
-                <p className="text-[11px] text-slate-500">Salary Slip — Month: {salarySlip.month}</p>
+                <p className="text-[11px] text-slate-500">Salary Slip — {salarySlip.month}</p>
               </div>
-              <div className="flex justify-between"><span>Employee: <strong>{salarySlip.staffName}</strong></span><span className="font-mono">{salarySlip.employeeCode}</span></div>
-              <div className="flex justify-between"><span>Basic Salary:</span><span>{formatPKR(salarySlip.basicSalary)}</span></div>
-              <div className="flex justify-between"><span>Allowances:</span><span>{formatPKR(salarySlip.allowances)}</span></div>
-              <div className="flex justify-between"><span>Deductions:</span><span>{formatPKR(salarySlip.deductions)}</span></div>
-              <div className="p-2.5 bg-emerald-50 rounded flex justify-between font-bold text-sm"><span>Net Salary ({salarySlip.paymentMethod} · {salarySlip.status})</span><span>{formatPKR(salarySlip.netSalary)}</span></div>
-              {(salarySlip.paidAt || salarySlip.paidDate) && <div className="text-[11px] text-slate-500 text-right">Received: <span className="font-mono font-semibold text-slate-700">{salarySlip.paidAt || salarySlip.paidDate}</span></div>}
+              <div className="flex justify-between"><span>Employee: <strong className="capitalize">{salarySlip.staffName}</strong></span><span className="font-mono">{salarySlip.employeeCode}</span></div>
+              {salarySlip.designation && <div className="flex justify-between"><span>Designation:</span><span className="font-medium">{salarySlip.designation}</span></div>}
+              <div className="flex justify-between"><span>Basic Salary:</span><span className="tabular-nums">{formatPKR(salarySlip.basicSalary)}</span></div>
+              <div className="flex justify-between"><span>Allowances:</span><span className="tabular-nums">{formatPKR(salarySlip.allowances)}</span></div>
+              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex justify-between font-bold text-sm text-emerald-900">
+                <span>Net Monthly Salary</span>
+                <span className="tabular-nums">{formatPKR(salarySlip.netSalary)}</span>
+              </div>
             </div>
-            <div className="flex justify-end no-print"><button onClick={() => window.print()} className="px-4 py-2 bg-primary-600 text-white rounded-lg font-semibold">Print Salary Slip</button></div>
+            <div className="flex justify-end gap-2 no-print">
+              <button type="button" onClick={() => setSalarySlip(null)} className="h-9 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium cursor-pointer">Close</button>
+              <button type="button" onClick={() => window.print()} className="h-9 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                <Printer className="w-3.5 h-3.5" /> Print Salary Slip
+              </button>
+            </div>
           </div>
         )}
       </Modal>

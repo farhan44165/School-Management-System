@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { Camera, ChevronLeft, ChevronRight, Clock, Edit, Eye, FileText, Filter, Plus, Trash2, Upload, Users } from 'lucide-react';
+import { Camera, CheckCircle2, ChevronLeft, ChevronRight, Clock, Edit, Eye, FileText, Filter, GraduationCap, Lock, Plus, Trash2, Upload, Users } from 'lucide-react';
 import { useArchiveStudentMutation, useGetClassesQuery, useGetStudentQuery, useGetStudentsQuery, useUpdateStudentMutation, useUploadFileMutation, useUploadFilesMutation } from '../../services/smsApi.js';
 import { pushToast } from '../../components/ui/toastSlice.js';
 import PageHeader from '../../components/ui/PageHeader.jsx';
@@ -424,216 +424,330 @@ export default function StudentsScreen() {
         )}
       </Modal>
 
-      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit Student" maxWidth="max-w-4xl">
-        {editing && (
-          <form onSubmit={saveEdit} className="space-y-5 text-xs">
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 pb-1.5 border-b border-slate-100">Student &amp; Class Details</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Admission No {isAdmin ? '(Admin Editable)' : ''}</label>
-                  <input
-                    type="text"
-                    required
-                    readOnly={!isAdmin}
-                    value={editing.admissionNo || ''}
-                    onChange={(e) => setEditing({ ...editing, admissionNo: e.target.value.toUpperCase() })}
-                    className={`w-full px-3 py-2 border rounded-lg font-mono ${!isAdmin ? 'bg-slate-50 text-slate-500' : ''}`}
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Roll No (Per Class &amp; Sec)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={editing.rollNo ?? ''}
-                    onChange={(e) => setEditing({ ...editing, rollNo: e.target.value === '' ? '' : Number(e.target.value) })}
-                    className="w-full px-3 py-2 border rounded-lg font-mono"
-                    placeholder="Auto"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Student Name *</label>
-                  <input type="text" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className="w-full px-3 py-2 border rounded-lg" placeholder="Name" />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Gender *</label>
-                  <select value={editing.gender || 'Male'} onChange={(e) => setEditing({ ...editing, gender: e.target.value })} className="w-full px-3 py-2 border rounded-lg bg-white">
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Date of Birth</label>
-                  <input type="date" value={editing.dateOfBirth || ''} onChange={(e) => setEditing({ ...editing, dateOfBirth: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Class *</label>
-                  <select
-                    value={editing.classId}
-                    onChange={(e) => {
-                      const cls = classes.find((c) => c.id === e.target.value);
-                      const maxFee = Number(cls?.monthlyFee) || 0;
-                      const nextDiscount = Math.max(0, Math.min(Number(editing.monthlyDiscount) || 0, maxFee));
-                      setEditing({ ...editing, classId: e.target.value, section: cls?.sections?.[0] || 'A', monthlyDiscount: nextDiscount });
-                    }}
-                    className="w-full px-3 py-2 border rounded-lg bg-white"
-                  >
-                    {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Section *</label>
-                  <select value={editing.section} onChange={(e) => setEditing({ ...editing, section: e.target.value })} className="w-full px-3 py-2 border rounded-lg bg-white">
-                    {(editingClass?.sections || ['A']).map((sec) => <option key={sec} value={sec}>Sec {sec}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Previous School</label>
-                  <input type="text" value={editing.previousSchool || ''} onChange={(e) => setEditing({ ...editing, previousSchool: e.target.value })} className="w-full px-3 py-2 border rounded-lg" placeholder="Previous School" />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Monthly Discount (PKR)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={editingClass?.monthlyFee || 0}
-                    step={50}
-                    value={editing.monthlyDiscount ?? 0}
-                    onChange={(e) => {
-                      if (e.target.value === '') {
-                        setEditing({ ...editing, monthlyDiscount: '' });
-                        return;
-                      }
-                      const maxFee = Number(editingClass?.monthlyFee) || 0;
-                      const val = Math.max(0, Math.min(Number(e.target.value) || 0, maxFee));
-                      setEditing({ ...editing, monthlyDiscount: val });
-                    }}
-                    className="w-full px-3 py-2 border rounded-lg"
-                  />
-                  {editingClass && (
-                    <p className="text-[10px] text-slate-400 mt-1">
-                      Max: Rs. {(editingClass.monthlyFee || 0).toLocaleString()} · Net: Rs. {Math.max(0, (editingClass.monthlyFee || 0) - (Number(editing.monthlyDiscount) || 0)).toLocaleString()}
-                    </p>
+      <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit Student" maxWidth="max-w-3xl">
+        {editing && (() => {
+          const inputCls = 'w-full px-3 py-2.5 sm:py-2 border border-slate-200 rounded-xl bg-white text-slate-800 placeholder:text-slate-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none transition-all';
+          const selectCls = 'w-full px-2.5 sm:px-3 py-2.5 sm:py-2 border border-slate-200 rounded-xl bg-white text-slate-800 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none transition-all';
+          const labelCls = 'block text-[11px] font-semibold text-slate-600 mb-1';
+          const reqStar = <span className="text-rose-500 ml-0.5">*</span>;
+          const netFee = Math.max(0, (editingClass?.monthlyFee || 0) - (Number(editing.monthlyDiscount) || 0));
+
+          return (
+            <form onSubmit={saveEdit} className="space-y-4 text-xs">
+              {/* Section 1: Student & Class Details */}
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-primary-50/70 border-b border-primary-100">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-6 h-6 rounded-lg bg-primary-600 text-white flex items-center justify-center shrink-0">
+                      <GraduationCap className="w-3.5 h-3.5" />
+                    </span>
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-primary-900">Student &amp; Class Details</h3>
+                  </div>
+                  {editing.admissionNo && (
+                    <span className="text-[10px] font-mono font-semibold text-primary-700 bg-white border border-primary-200 px-2 py-0.5 rounded-full shrink-0">
+                      {editing.admissionNo}
+                    </span>
                   )}
                 </div>
-              </div>
-            </div>
 
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 pb-1.5 border-b border-slate-100">Guardian &amp; Contact</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Father Name *</label>
-                  <input type="text" required value={editing.fatherName} onChange={(e) => setEditing({ ...editing, fatherName: e.target.value })} className="w-full px-3 py-2 border rounded-lg" placeholder="Father Name" />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Father CNIC</label>
-                  <input type="text" inputMode="numeric" maxLength={15} value={editing.fatherCnic || ''} onChange={(e) => setEditing({ ...editing, fatherCnic: formatCNICInput(e.target.value) })} className="w-full px-3 py-2 border rounded-lg font-mono" placeholder="37405-1234567-1" />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Phone / WhatsApp *</label>
-                  <input type="text" required inputMode="tel" maxLength={15} value={editing.phone} onChange={(e) => setEditing({ ...editing, phone: formatPakPhoneInput(e.target.value) })} className="w-full px-3 py-2 border rounded-lg font-mono" placeholder="+92 300 1234567" />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">City</label>
-                  <input type="text" value={editing.city || ''} onChange={(e) => setEditing({ ...editing, city: e.target.value.replace(/[^a-zA-Z\s.\-']/g, '') })} className="w-full px-3 py-2 border rounded-lg" placeholder="Gujrat" />
-                </div>
-                <div className="sm:col-span-2 lg:col-span-3">
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Address *</label>
-                  <input type="text" required value={editing.address} onChange={(e) => setEditing({ ...editing, address: e.target.value })} className="w-full px-3 py-2 border rounded-lg" placeholder="Address" />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Status</label>
-                  <select value={editing.status} onChange={(e) => setEditing({ ...editing, status: e.target.value })} className="w-full px-3 py-2 border rounded-lg bg-white">
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                    <option value="Transferred">Transferred</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 pb-1.5 border-b border-slate-100">Photo &amp; Documents</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="flex items-center gap-3 p-2.5 bg-slate-50 border rounded-xl">
-                  <div className="w-12 h-12 rounded-full bg-white border overflow-hidden flex items-center justify-center shrink-0">
-                    {editing.photoUrl ? <img src={editing.photoUrl} alt={editing.name} className="w-full h-full object-cover" /> : <Camera className="w-5 h-5 text-slate-400" />}
+                <div className="p-4 space-y-3.5">
+                  {/* Profile Photo Row */}
+                  <div className="flex items-center gap-3.5 p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                      {editing.photoUrl ? (
+                        <img src={editing.photoUrl} alt={editing.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <Camera className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-slate-800">Profile Photo</div>
+                      <div className="text-[10px] text-slate-400 mb-1.5">Passport-size JPG or PNG</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="h-7 px-2.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors">
+                          <Upload className="w-3 h-3" /> {uploadingPhoto ? 'Uploading…' : 'Change Photo'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingPhoto}
+                            className="hidden"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!f) return;
+                              try {
+                                const prepared = await compressImageFile(f, 640);
+                                const res = await uploadFile({ file: prepared, category: 'students', prefix: 'std' }).unwrap();
+                                setEditing((p) => ({ ...p, photoUrl: res.data.url }));
+                              } catch {
+                                /* global errorToastMiddleware surfaces error */
+                              }
+                            }}
+                          />
+                        </label>
+                        {editing.photoUrl && (
+                          <button type="button" onClick={() => setEditing((p) => ({ ...p, photoUrl: '' }))} className="text-rose-600 hover:underline font-semibold cursor-pointer">
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <label className="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1">
-                      <Upload className="w-3 h-3" /> {uploadingPhoto ? 'Uploading...' : 'Face Photo'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingPhoto}
-                        className="hidden"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          e.target.value = '';
-                          if (!f) return;
-                          try {
-                            const prepared = await compressImageFile(f, 640);
-                            const res = await uploadFile({ file: prepared, category: 'students', prefix: 'std' }).unwrap();
-                            setEditing((p) => ({ ...p, photoUrl: res.data.url }));
-                          } catch {
-                            /* global errorToastMiddleware surfaces error */
-                          }
+
+                  {/* Status Segmented Pills */}
+                  <div>
+                    <label className={labelCls}>Enrollment Status</label>
+                    <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+                      {['Active', 'Inactive', 'Transferred'].map((st) => {
+                        const active = editing.status === st;
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => setEditing({ ...editing, status: st })}
+                            className={`py-2 sm:py-1.5 px-2 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                              active ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {/* Admission No */}
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className={labelCls}>Admission No {isAdmin ? '(Editable)' : ''}</label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          readOnly={!isAdmin}
+                          value={editing.admissionNo || ''}
+                          onChange={(e) => setEditing({ ...editing, admissionNo: e.target.value.toUpperCase() })}
+                          className={`w-full px-3 py-2.5 sm:py-2 border rounded-xl font-mono focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none transition-all ${
+                            !isAdmin
+                              ? 'bg-primary-50/40 border-primary-100 text-primary-900 font-semibold cursor-not-allowed pr-8'
+                              : 'bg-white border-slate-200'
+                          }`}
+                        />
+                        {!isAdmin && (
+                          <Lock className="w-3.5 h-3.5 text-primary-400 absolute right-2.5 top-1/2 -translate-y-1/2" title="Read-only Admission ID" />
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Full Name */}
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className={labelCls}>Student Full Name{reqStar}</label>
+                      <input type="text" required placeholder="e.g. Muhammad Ali" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className={inputCls} />
+                    </div>
+
+                    {/* Gender Segmented Pills */}
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className={labelCls}>Gender{reqStar}</label>
+                      <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+                        {['Male', 'Female'].map((g) => {
+                          const active = (editing.gender || 'Male') === g;
+                          return (
+                            <button
+                              key={g}
+                              type="button"
+                              onClick={() => setEditing({ ...editing, gender: g })}
+                              className={`py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                active ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                            >
+                              {g}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Date of Birth */}
+                    <div className="col-span-2 sm:col-span-1">
+                      <label className={labelCls}>Date of Birth</label>
+                      <input type="date" value={editing.dateOfBirth || ''} onChange={(e) => setEditing({ ...editing, dateOfBirth: e.target.value })} className={inputCls} />
+                    </div>
+
+                    {/* Class + Section */}
+                    <div className="col-span-1">
+                      <label className={labelCls}>Class{reqStar}</label>
+                      <select
+                        value={editing.classId}
+                        onChange={(e) => {
+                          const cls = classes.find((c) => c.id === e.target.value);
+                          const maxFee = Number(cls?.monthlyFee) || 0;
+                          const nextDiscount = Math.max(0, Math.min(Number(editing.monthlyDiscount) || 0, maxFee));
+                          setEditing({ ...editing, classId: e.target.value, section: cls?.sections?.[0] || 'A', monthlyDiscount: nextDiscount });
                         }}
+                        className={selectCls}
+                      >
+                        {classes.map((c) => <option key={c.id} value={c.id}>{c.name} (Rs. {c.monthlyFee})</option>)}
+                      </select>
+                    </div>
+                    <div className="col-span-1">
+                      <label className={labelCls}>Section{reqStar}</label>
+                      <select value={editing.section} onChange={(e) => setEditing({ ...editing, section: e.target.value })} className={selectCls}>
+                        {(editingClass?.sections || ['A']).map((sec) => <option key={sec} value={sec}>Section {sec}</option>)}
+                      </select>
+                    </div>
+
+                    {/* Roll No + Discount */}
+                    <div className="col-span-1">
+                      <label className={labelCls}>Roll No</label>
+                      <input
+                        type="number"
+                        min={1}
+                        placeholder="Auto"
+                        value={editing.rollNo ?? ''}
+                        onChange={(e) => setEditing({ ...editing, rollNo: e.target.value === '' ? '' : Number(e.target.value) })}
+                        className={`${inputCls} font-mono`}
                       />
-                    </label>
-                    {editing.photoUrl && (
-                      <button type="button" onClick={() => setEditing((p) => ({ ...p, photoUrl: '' }))} className="text-rose-600 hover:underline font-semibold">Remove</button>
+                    </div>
+                    <div className="col-span-1">
+                      <label className={labelCls}>Discount (PKR)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={editingClass?.monthlyFee || 0}
+                        step={50}
+                        placeholder="0"
+                        value={editing.monthlyDiscount ?? 0}
+                        onChange={(e) => {
+                          if (e.target.value === '') {
+                            setEditing({ ...editing, monthlyDiscount: '' });
+                            return;
+                          }
+                          const maxFee = Number(editingClass?.monthlyFee) || 0;
+                          const val = Math.max(0, Math.min(Number(e.target.value) || 0, maxFee));
+                          setEditing({ ...editing, monthlyDiscount: val });
+                        }}
+                        className={`${inputCls} tabular-nums`}
+                      />
+                    </div>
+
+                    {editingClass && (
+                      <div className="col-span-2 lg:col-span-4 flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100 text-[11px]">
+                        <span className="text-emerald-800 font-medium">
+                          Net Monthly Tuition
+                          <span className="hidden sm:inline text-emerald-700/70"> (Max discount: Rs. {(editingClass.monthlyFee || 0).toLocaleString()})</span>
+                        </span>
+                        <span className="font-black text-emerald-800 font-mono text-sm tabular-nums">Rs. {netFee.toLocaleString()}</span>
+                      </div>
                     )}
+
+                    {/* Previous School */}
+                    <div className="col-span-2 lg:col-span-4">
+                      <label className={labelCls}>Previous School (Optional)</label>
+                      <input type="text" placeholder="Leave blank if first admission" value={editing.previousSchool || ''} onChange={(e) => setEditing({ ...editing, previousSchool: e.target.value })} className={inputCls} />
+                    </div>
                   </div>
                 </div>
-                <div className="p-2.5 bg-slate-50 border rounded-xl space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-700">Documents ({(editing.documents || []).length})</span>
-                    <label className="px-2 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1">
-                      <Upload className="w-3 h-3" /> {uploadingDocs ? 'Uploading...' : 'Add'}
-                      <input
-                        type="file"
-                        accept="image/*,.pdf"
-                        multiple
-                        disabled={uploadingDocs}
-                        className="hidden"
-                        onChange={async (e) => {
-                          const files = Array.from(e.target.files || []);
-                          e.target.value = '';
-                          if (!files.length) return;
-                          try {
-                            const prepared = await Promise.all(files.map((f) => compressImageFile(f, 1000)));
-                            const res = await uploadFiles({ files: prepared, category: 'students', prefix: 'sdoc' }).unwrap();
-                            const added = (res.data || []).map((saved) => ({
-                              id: `sdoc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                              name: saved.originalName || saved.fileName,
-                              url: saved.url,
-                              mimeType: saved.mimeType,
-                              size: saved.size,
-                            }));
-                            setEditing((p) => ({ ...p, documents: [...(p.documents || []), ...added] }));
-                          } catch {
-                            /* global errorToastMiddleware surfaces error */
-                          }
-                        }}
-                      />
-                    </label>
+              </div>
+
+              {/* Section 2: Guardian & Contact Information */}
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                <div className="flex items-center gap-2 px-4 py-2.5 bg-sky-50/80 border-b border-sky-100">
+                  <span className="w-6 h-6 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0">
+                    <Users className="w-3.5 h-3.5" />
+                  </span>
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-sky-900">Guardian &amp; Contact Information</h3>
+                </div>
+
+                <div className="p-4 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="col-span-2 sm:col-span-1">
+                    <label className={labelCls}>Father / Guardian Name{reqStar}</label>
+                    <input type="text" required placeholder="e.g. Tariq Mahmood" value={editing.fatherName} onChange={(e) => setEditing({ ...editing, fatherName: e.target.value })} className={inputCls} />
                   </div>
-                  {(editing.documents || []).length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
+                  <div className="col-span-2 sm:col-span-1">
+                    <label className={labelCls}>Father CNIC</label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={15}
+                      placeholder="37405-1234567-1"
+                      value={editing.fatherCnic || ''}
+                      onChange={(e) => setEditing({ ...editing, fatherCnic: formatCNICInput(e.target.value) })}
+                      className={`${inputCls} font-mono`}
+                    />
+                  </div>
+                  <div className="col-span-1">
+                    <label className={labelCls}>Phone / WhatsApp{reqStar}</label>
+                    <input type="text" required inputMode="tel" maxLength={15} placeholder="+92 300 1234567" value={editing.phone} onChange={(e) => setEditing({ ...editing, phone: formatPakPhoneInput(e.target.value) })} className={`${inputCls} font-mono px-2.5 sm:px-3`} />
+                  </div>
+                  <div className="col-span-1">
+                    <label className={labelCls}>City</label>
+                    <input type="text" placeholder="Gujrat" value={editing.city || ''} onChange={(e) => setEditing({ ...editing, city: e.target.value.replace(/[^a-zA-Z\s.\-']/g, '') })} className={inputCls} />
+                  </div>
+                  <div className="col-span-2 lg:col-span-4">
+                    <label className={labelCls}>Residential Address{reqStar}</label>
+                    <input type="text" required placeholder="House #, Street, Mohalla / Sector, City" value={editing.address} onChange={(e) => setEditing({ ...editing, address: e.target.value })} className={inputCls} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 3: Documents & Certificates */}
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 border-b border-slate-200/80">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-6 h-6 rounded-lg bg-slate-700 text-white flex items-center justify-center shrink-0">
+                      <FileText className="w-3.5 h-3.5" />
+                    </span>
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 truncate">Documents &amp; Certificates</h3>
+                  </div>
+                  <label className="shrink-0 h-7 px-2.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors">
+                    <Upload className="w-3 h-3" /> {uploadingDocs ? 'Uploading…' : 'Add'}
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      multiple
+                      disabled={uploadingDocs}
+                      className="hidden"
+                      onChange={async (e) => {
+                        const files = Array.from(e.target.files || []);
+                        e.target.value = '';
+                        if (!files.length) return;
+                        try {
+                          const prepared = await Promise.all(files.map((f) => compressImageFile(f, 1000)));
+                          const res = await uploadFiles({ files: prepared, category: 'students', prefix: 'sdoc' }).unwrap();
+                          const added = (res.data || []).map((saved) => ({
+                            id: `sdoc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                            name: saved.originalName || saved.fileName,
+                            url: saved.url,
+                            mimeType: saved.mimeType,
+                            size: saved.size,
+                          }));
+                          setEditing((p) => ({ ...p, documents: [...(p.documents || []), ...added] }));
+                        } catch {
+                          /* global errorToastMiddleware surfaces error */
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <div className="p-4">
+                  {(editing.documents || []).length === 0 ? (
+                    <p className="text-[11px] text-slate-400 text-center py-2">Optional — upload B-Form, Birth Certificate, or Previous Result / SLC (JPG, PNG, PDF).</p>
+                  ) : (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                       {editing.documents.map((doc) => (
-                        <div key={doc.id} className="relative w-12 border rounded bg-white p-0.5 text-center">
+                        <div key={doc.id} className="relative border border-slate-200 rounded-xl bg-slate-50 p-1.5 text-center">
                           {isImageDoc(doc) ? (
-                            <img src={getDocUrl(doc)} alt={doc.name} className="w-full h-8 object-cover rounded" />
+                            <img src={getDocUrl(doc)} alt={doc.name} className="w-full h-14 object-cover rounded-lg" />
                           ) : (
-                            <div className="w-full h-8 flex items-center justify-center bg-slate-100 rounded"><FileText className="w-3.5 h-3.5 text-slate-500" /></div>
+                            <div className="w-full h-14 flex items-center justify-center bg-slate-100 rounded-lg"><FileText className="w-5 h-5 text-slate-500" /></div>
                           )}
+                          <div className="text-[9px] truncate mt-1 text-slate-600">{doc.name}</div>
                           <button
                             type="button"
                             onClick={() => setEditing((p) => ({ ...p, documents: p.documents.filter((d) => d.id !== doc.id) }))}
-                            className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-600 text-white flex items-center justify-center text-[9px]"
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs shadow-sm cursor-pointer"
+                            title="Remove"
                           >
                             ×
                           </button>
@@ -643,14 +757,28 @@ export default function StudentsScreen() {
                   )}
                 </div>
               </div>
-            </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t">
-              <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 bg-slate-100 rounded-lg">Cancel</button>
-              <button type="submit" disabled={saving} className="px-4 py-2 bg-primary-600 text-white font-semibold rounded-lg">{saving ? 'Saving...' : 'Save'}</button>
-            </div>
-          </form>
-        )}
+              {/* Action buttons */}
+              <div className="grid grid-cols-3 sm:flex sm:justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="col-span-1 sm:w-auto h-10 px-5 bg-slate-100 hover:bg-slate-200 rounded-xl font-semibold text-slate-700 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="col-span-2 sm:w-auto h-10 px-5 bg-gradient-to-r from-primary-600 to-teal-600 hover:from-primary-700 hover:to-teal-700 disabled:opacity-50 text-white rounded-xl font-semibold transition-all shadow-md shadow-primary-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          );
+        })()}
       </Modal>
 
       <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title="Move Student to Records Archive" maxWidth="max-w-md">

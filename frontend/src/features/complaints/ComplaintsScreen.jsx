@@ -20,7 +20,7 @@ import { ROLE_NAMES } from '../../utils/pkHelpers.js';
 const CATEGORIES = [
   'General',
   'Facility & Maintenance',
-  'Salary / Payroll',
+  'Salary',
   'Timetable / Academics',
   'Student / Discipline',
   'IT / Equipment',
@@ -190,7 +190,7 @@ export default function ComplaintsScreen() {
       />
 
       {/* ── Complaint summary filters ── */}
-      <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
         {kpis.map((k) => {
           const selected = Boolean(k.filter) && statusFilter === k.filter;
           return (
@@ -198,20 +198,20 @@ export default function ComplaintsScreen() {
               key={k.label}
               type="button"
               onClick={() => setStatusFilter(selected ? '' : k.filter)}
-              className={`${k.bg} border rounded-xl p-2 sm:p-4 text-left transition-all ${
+              className={`${k.bg} border rounded-xl p-3 sm:p-4 text-left transition-all ${
                 selected
                   ? 'border-primary-400 ring-2 ring-primary-200 shadow-sm'
                   : 'border-slate-200 hover:border-slate-300 hover:shadow-sm'
               }`}
             >
               <div className="flex items-center justify-between mb-1 sm:mb-1.5">
-                <span className="[&>svg]:w-3.5 [&>svg]:h-3.5 sm:[&>svg]:w-4 sm:[&>svg]:h-4">{k.icon}</span>
+                <span className="[&>svg]:w-4 [&>svg]:h-4">{k.icon}</span>
                 {selected && (
                   <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
                 )}
               </div>
-              <div className={`text-base sm:text-xl font-bold leading-tight ${k.color}`}>{k.value}</div>
-              <div className="text-[9px] leading-tight sm:text-xs text-slate-500 truncate" title={k.label}>{k.label}</div>
+              <div className={`text-lg sm:text-xl font-bold leading-tight ${k.color}`}>{k.value}</div>
+              <div className="text-[11px] leading-tight sm:text-xs text-slate-500 truncate mt-0.5" title={k.label}>{k.label}</div>
             </button>
           );
         })}

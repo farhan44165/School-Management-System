@@ -397,7 +397,7 @@ export default function SettingsScreen() {
             </h3>
             <p className="text-rose-800 text-[11px] leading-relaxed">
               Permanently deletes <strong>every student, staff member, fee invoice, payment, attendance record,
-              exam, expense, income, payroll slip, message, complaint, and audit log</strong> from the entire system.
+              exam, expense, income, message, complaint, and audit log</strong> from the entire system.
               Your school settings, classes, subjects, and fee structures are kept.
               Only your Admin account remains so you can log back in and start fresh.
               <br /><strong>This cannot be undone.</strong>

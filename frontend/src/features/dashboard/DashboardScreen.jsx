@@ -41,7 +41,7 @@ function DonutChart({ segments, centerValue, centerLabel, size = 110 }) {
   const total = segments.reduce((s, x) => s + x.value, 0);
   let offset = 0;
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-col min-[380px]:flex-row items-center gap-4">
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <svg viewBox="0 0 110 110" width={size} height={size} className="-rotate-90">
           <circle cx="55" cy="55" r={radius} fill="none" stroke="#f1f5f9" strokeWidth={stroke} />
@@ -91,17 +91,17 @@ function DonutChart({ segments, centerValue, centerLabel, size = 110 }) {
 function KpiCard({ to, icon: Icon, iconBg, iconColor, label, value, sub }) {
   return (
     <Link to={to}
-      className="group bg-white border border-slate-200 hover:border-primary-300 hover:shadow-md rounded-2xl p-5 flex flex-col gap-3 transition-all duration-200 hover:-translate-y-0.5"
+      className="group bg-white border border-slate-200 hover:border-primary-300 hover:shadow-md rounded-2xl p-3.5 sm:p-5 flex flex-col gap-2.5 sm:gap-3 transition-all duration-200 hover:-translate-y-0.5"
     >
       <div className="flex items-start justify-between">
-        <div className={`p-2.5 rounded-xl ${iconBg}`}><Icon className={`w-5 h-5 ${iconColor}`} /></div>
+        <div className={`p-2 sm:p-2.5 rounded-xl ${iconBg}`}><Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${iconColor}`} /></div>
         <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-primary-500 transition-colors" />
       </div>
       <div>
-        <div className="text-2xl font-bold text-slate-900 tracking-tight">{value}</div>
-        <div className="text-xs font-medium text-slate-500 mt-0.5">{label}</div>
+        <div className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight break-words">{value}</div>
+        <div className="text-[11px] sm:text-xs font-medium text-slate-500 mt-0.5">{label}</div>
       </div>
-      {sub && <div className="text-[11px] text-slate-400 border-t border-slate-100 pt-2">{sub}</div>}
+      {sub && <div className="text-[10px] sm:text-[11px] text-slate-400 border-t border-slate-100 pt-2 truncate">{sub}</div>}
     </Link>
   );
 }
@@ -229,33 +229,33 @@ export default function DashboardScreen() {
         <div className="absolute bottom-0 left-0 w-56 h-56 rounded-full bg-black/10 translate-y-1/3 -translate-x-1/4 pointer-events-none" />
 
         {/* ── Row 1: meta + quick actions ── */}
-        <div className="relative px-6 pt-5 pb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10">
+        <div className="relative px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 sm:pb-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 border-b border-white/10">
           {/* Session & date pill */}
-          <div className="flex items-center gap-2 bg-white/10 rounded-xl px-3 py-1.5 text-xs font-semibold shrink-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 bg-white/10 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-semibold w-fit max-w-full">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
             <span className="whitespace-nowrap">Session: {activeSessionName}</span>
             <span className="text-white/30">|</span>
             <span className="whitespace-nowrap">{formatPKDateFriendly(today)}</span>
           </div>
 
-          {/* Quick action buttons */}
-          <div className="hidden sm:flex items-center gap-2 flex-wrap">
-            <Link to="/admissions" className="h-8 px-3.5 bg-white text-[#0b4f52] text-xs font-bold rounded-lg hover:bg-white/90 inline-flex items-center gap-1.5 shadow-sm transition-all whitespace-nowrap">
+          {/* Quick action buttons — scrollable strip on mobile, wrapped on larger screens */}
+          <div className="flex items-center gap-2 overflow-x-auto hide-scroll pb-0.5 sm:pb-0 sm:flex-wrap -mx-1 px-1">
+            <Link to="/admissions" className="h-8 px-3.5 bg-white text-[#0b4f52] text-xs font-bold rounded-lg hover:bg-white/90 inline-flex items-center gap-1.5 shadow-sm transition-all whitespace-nowrap shrink-0">
               <GraduationCap className="w-3.5 h-3.5 shrink-0" /> New Admission
             </Link>
-            <Link to="/fees" className="h-8 px-3.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 border border-white/10 transition-all whitespace-nowrap">
+            <Link to="/fees" className="h-8 px-3.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 border border-white/10 transition-all whitespace-nowrap shrink-0">
               <Receipt className="w-3.5 h-3.5 shrink-0" /> Fee Challans
             </Link>
-            <Link to="/attendance" className="h-8 px-3.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 border border-white/10 transition-all whitespace-nowrap">
+            <Link to="/attendance" className="h-8 px-3.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 border border-white/10 transition-all whitespace-nowrap shrink-0">
               <UserCheck className="w-3.5 h-3.5 shrink-0" /> Attendance
             </Link>
-            <Link to="/results" className="h-8 px-3.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 border border-white/10 transition-all whitespace-nowrap">
+            <Link to="/results" className="h-8 px-3.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 border border-white/10 transition-all whitespace-nowrap shrink-0">
               <FileText className="w-3.5 h-3.5 shrink-0" /> Report Cards
             </Link>
             <button
               type="button"
               onClick={() => setEditMode((v) => !v)}
-              className={`h-8 px-3.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 border transition-all whitespace-nowrap ${
+              className={`h-8 px-3.5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 border transition-all whitespace-nowrap shrink-0 ${
                 editMode
                   ? 'bg-white text-[#0b4f52] border-transparent shadow-sm'
                   : 'bg-white/10 hover:bg-white/20 text-white border-white/10'
@@ -268,11 +268,11 @@ export default function DashboardScreen() {
         </div>
 
         {/* ── Row 2: school name + welcome ── */}
-        <div className="relative px-6 py-5">
-          <h1 className="text-2xl sm:text-3xl font-bold leading-tight tracking-tight">
+        <div className="relative px-4 sm:px-6 py-4 sm:py-5">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold leading-tight tracking-tight break-words">
             {school?.schoolName || 'My School'}
           </h1>
-          <p className="text-sm text-white/85 mt-1 flex items-center gap-2 flex-wrap">
+          <p className="text-xs sm:text-sm text-white/85 mt-1 flex items-center gap-2 flex-wrap">
             Welcome back,
             <span className="text-white font-semibold">{user?.name}</span>
             <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white/15 text-[11px] font-medium text-white border border-white/15">
@@ -287,15 +287,16 @@ export default function DashboardScreen() {
             <Link
               key={s.label}
               to={s.to}
-              className={`group px-6 py-4 hover:bg-white/5 transition-all flex flex-col gap-0.5
-                ${i < summaryStrip.length - 1 ? 'border-r border-white/10' : ''}
+              className={`group px-4 py-3 sm:px-6 sm:py-4 hover:bg-white/5 transition-all flex flex-col gap-0.5
+                ${i % 2 === 0 ? 'border-r border-white/10' : ''}
+                ${i < summaryStrip.length - 1 ? 'sm:border-r sm:border-white/10' : 'sm:border-r-0'}
                 ${i >= 2 ? 'border-t border-white/10 sm:border-t-0' : ''}
               `}
             >
-              <div className="text-xl font-bold tracking-tight">{s.value}</div>
-              <div className="text-[11px] text-white/80 flex items-center justify-between">
-                <span>{s.label}</span>
-                <ChevronRight className="w-3.5 h-3.5 text-white/70 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+              <div className="text-base sm:text-xl font-bold tracking-tight tabular-nums truncate">{s.value}</div>
+              <div className="text-[11px] text-white/80 flex items-center justify-between gap-1">
+                <span className="truncate">{s.label}</span>
+                <ChevronRight className="w-3.5 h-3.5 text-white/70 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0" />
               </div>
             </Link>
           ))}
@@ -363,7 +364,7 @@ export default function DashboardScreen() {
       {/* ── KPI Cards ─────────────────────────────────────────────────────── */}
       {isVisible('kpis') && (
         <Widget id="kpis" editMode={editMode} onHide={hideWidget}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <KpiCard to="/students" icon={Users} iconBg="bg-teal-50" iconColor="text-teal-600"
               label="Active Students" value={kpis.activeStudents}
               sub={`${kpis.totalStudents} total · ${kpis.archivedStudents || 0} archived`} />

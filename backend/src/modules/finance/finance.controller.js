@@ -11,14 +11,12 @@ export function getSummary(req, res) {
   const totalIncome = feeCollections + otherIncome;
   const approvedExpenses = state.finance.expenses.filter((e) => e.status === 'Approved').reduce((s, e) => s + Number(e.amount || 0), 0);
   const pendingExpenses = state.finance.expenses.filter((e) => e.status === 'Pending').reduce((s, e) => s + Number(e.amount || 0), 0);
-  const payrollTotal = state.payrolls.filter((p) => p.status === 'Paid').reduce((s, p) => s + Number(p.netSalary || 0), 0);
-  const totalOutflow = approvedExpenses + payrollTotal;
+  const totalOutflow = approvedExpenses;
 
   let cashIn = 0; let bankIn = 0; let cashOut = 0; let bankOut = 0;
   for (const p of state.feePayments) p.method === 'Cash' ? (cashIn += Number(p.amount)) : (bankIn += Number(p.amount));
   for (const i of state.finance.incomes) i.method === 'Cash' ? (cashIn += Number(i.amount)) : (bankIn += Number(i.amount));
   for (const e of state.finance.expenses.filter((x) => x.status === 'Approved')) e.method === 'Cash' ? (cashOut += Number(e.amount)) : (bankOut += Number(e.amount));
-  for (const p of state.payrolls.filter((x) => x.status === 'Paid')) p.paymentMethod === 'Cash' ? (cashOut += Number(p.netSalary)) : (bankOut += Number(p.netSalary));
 
   const budgets = (state.finance.budgets || [])
     .filter((b) => b.month === month)
@@ -37,7 +35,6 @@ export function getSummary(req, res) {
       totalIncome,
       approvedExpenses,
       pendingExpenses,
-      payrollTotal,
       totalOutflow,
       netBalance: totalIncome - totalOutflow,
       cashBalance: cashIn - cashOut,

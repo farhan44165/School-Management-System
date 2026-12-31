@@ -35,7 +35,7 @@ export default function MobileBottomNav({ user }) {
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold transition-colors ${
+                `flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1.5 rounded-xl text-[10px] font-semibold transition-all active:scale-95 ${
                   isActive
                     ? 'text-primary-700 bg-primary-50/80'
                     : 'text-slate-500 hover:text-slate-800'

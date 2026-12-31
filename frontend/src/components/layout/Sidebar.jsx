@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, Users, UserPlus, BookOpen, CalendarCheck, UserCheck, Receipt, Wallet,
@@ -35,7 +36,7 @@ const GROUPS = [
   {
     label: 'HR & Academics',
     links: [
-      { to: '/staff',       label: 'Staff & Payroll',         icon: Briefcase,     roles: [ADMIN, PRINCIPAL, STAFF, TEACHER] },
+      { to: '/staff',       label: 'Staff & Salaries',        icon: Briefcase,     roles: [ADMIN, PRINCIPAL, STAFF, TEACHER] },
       { to: '/examinations',label: 'Examinations',            icon: Award,         roles: [ADMIN, PRINCIPAL, STAFF, TEACHER] },
       { to: '/results',     label: 'Results & Report Cards',  icon: ClipboardList, roles: [ADMIN, PRINCIPAL, STAFF, TEACHER] },
       { to: '/timetable',   label: 'Timetable',               icon: Clock,         roles: [ADMIN, PRINCIPAL, STAFF, TEACHER] },
@@ -61,6 +62,15 @@ const GROUPS = [
 ];
 
 export default function Sidebar({ user, school, open, onClose, onLogout }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   return (
     <>
       {/* Mobile overlay */}
@@ -72,10 +82,10 @@ export default function Sidebar({ user, school, open, onClose, onLogout }) {
       )}
 
       <aside className={`
-        fixed inset-y-0 left-0 z-40 w-64 flex flex-col no-print
+        fixed inset-y-0 left-0 z-40 w-64 max-w-[82vw] h-[100dvh] flex flex-col no-print
         bg-slate-900 border-r border-slate-800
         transition-transform duration-300 ease-in-out
-        ${open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+        ${open ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'}
       `}>
 
         {/* Logo / School header */}

@@ -22,7 +22,7 @@ function getModuleRoute(moduleName = '', role = '') {
   if (m.includes('attendance')) return '/attendance';
   if (m.includes('fee')) return role === ROLE_NAMES.TEACHER ? '/' : '/fees';
   if (m.includes('finance') || m.includes('expense') || m.includes('income')) return role === ROLE_NAMES.TEACHER ? '/' : '/finance';
-  if (m.includes('staff') || m.includes('payroll') || m.includes('leave')) return '/staff';
+  if (m.includes('staff') || m.includes('salary') || m.includes('leave')) return '/staff';
   if (m.includes('exam') || m.includes('result')) return '/examinations';
   if (m.includes('timetable')) return '/timetable';
   if (m.includes('event') || m.includes('holiday')) return '/events';
@@ -218,7 +218,7 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
 
           {/* Search dropdown */}
           {searchFocused && quickQuery.trim() && (
-            <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50 animate-dropdown">
+            <div className="fixed inset-x-2 top-[68px] sm:absolute sm:inset-x-auto sm:left-0 sm:right-0 sm:top-auto sm:mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50 animate-dropdown max-h-[60vh] overflow-y-auto">
               {matchedStudents.map((s) => (
                 <button
                   key={s.id}
@@ -270,7 +270,7 @@ export default function TopBar({ user, school, onMenuClick, recentActivities = [
           role="status"
           aria-label={isOnline ? 'Online' : 'Offline'}
           title={isOnline ? 'Online' : 'Offline'}
-          className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
+          className={`hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
           isOnline
             ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
             : 'bg-rose-50 text-rose-600 border-rose-200'

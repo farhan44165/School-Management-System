@@ -66,8 +66,8 @@ const server = app.listen(SERVER_PORT, async () => {
   const { schoolName, timezone } = db.read().settings;
   try {
     const autoRes = await ensureMonthlyAutomation();
-    if (autoRes.invoicesCreated || autoRes.payrollsCreated) {
-      console.log(`  [Auto-1st] Generated ${autoRes.invoicesCreated} challans, ${autoRes.payrollsCreated} salary slips (${autoRes.onLeaveHeld.length} on leave held).`);
+    if (autoRes.invoicesCreated) {
+      console.log(`  [Auto-1st] Generated ${autoRes.invoicesCreated} monthly fee challans.`);
     }
   } catch (err) {
     console.error('  [Auto-1st] Monthly automation error:', err.message);

@@ -52,6 +52,11 @@
 
   html, body {
     overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button, a, select, input, textarea {
+    touch-action: manipulation;
   }
 
   body {
@@ -159,10 +164,15 @@
     @apply bg-white border border-slate-200 rounded-xl shadow-sm;
   }
   .card-header {
-    @apply px-5 py-3.5 border-b border-slate-200 flex items-center justify-between;
+    @apply px-3.5 py-3 sm:px-5 sm:py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2;
   }
   .card-body {
-    @apply p-5;
+    @apply p-3.5 sm:p-5;
+  }
+
+  /* Smooth momentum scrolling for data tables on touch devices */
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
   }
 }
 

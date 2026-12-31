@@ -14,9 +14,6 @@ const ADMIN_ACTIONS = new Set([
   'FEE_PAYMENT_COLLECTED',
   'FEE_REFUND_RECORDED',
   'EXPENSE_SUBMITTED',
-  'PAYROLL_GENERATED',
-  'PAYROLL_UPDATED',
-  'PAYROLL_BULK_UPDATED',
   'EXAM_CREATED',
   'EXAM_UPDATED',
   'EXAM_PUBLISHED',
@@ -37,7 +34,6 @@ const PRINCIPAL_ACTIONS = new Set([
   'STUDENT_ADMITTED',
   'LEAVE_SUBMITTED',
   'EXPENSE_SUBMITTED',
-  'PAYROLL_GENERATED',
   'EXAM_CREATED',
   'EXAM_UPDATED',
   'EXAM_PUBLISHED',
@@ -64,9 +60,6 @@ const STAFF_ACTIONS = new Set([
   'FEE_REFUND_RECORDED',
   'INVOICE_CREATED',
   'BULK_INVOICES_GENERATED',
-  'PAYROLL_GENERATED',
-  'PAYROLL_UPDATED',
-  'PAYROLL_BULK_UPDATED',
   'EXAM_CREATED',
   'EXAM_UPDATED',
   'EXAM_PUBLISHED',
@@ -230,9 +223,6 @@ function buildNotificationsForUser(state, user = {}, today = todayKarachiISO()) 
       if (['STUDENT_ADMITTED', 'LEAVE_APPROVED', 'LEAVE_REJECTED', 'TIMETABLE_SLOT_ASSIGNED'].includes(action)) {
         return Boolean(staffId && log.targetStaffId === staffId);
       }
-      if (['PAYROLL_GENERATED', 'PAYROLL_UPDATED'].includes(action)) {
-        return Boolean(staffId && log.targetStaffId === staffId);
-      }
       if (['COMPLAINT_REPLIED', 'COMPLAINT_STATUS_UPDATED'].includes(action)) {
         return log.targetUserId === userId && log.userId !== userId;
       }
@@ -279,7 +269,6 @@ export function getDashboard(req, res) {
   const feeCollectedMonth = state.feePayments.filter((p) => (p.paymentDate || '').startsWith(month)).reduce((s, p) => s + Number(p.amount || 0), 0);
   const outstandingFees = state.feeInvoices.reduce((s, i) => s + Number(i.balance || 0), 0);
   const monthlyExpenses = state.finance.expenses.filter((e) => e.status === 'Approved' && (e.date || '').startsWith(month)).reduce((s, e) => s + Number(e.amount || 0), 0);
-  const monthlyPayroll = state.payrolls.filter((p) => p.month === month).reduce((s, p) => s + Number(p.netSalary || 0), 0);
   const pendingExpensesCount = state.finance.expenses.filter((e) => e.status === 'Pending').length;
   const pendingLeavesCount = (state.leaveRequests || []).filter((l) => l.status === 'Pending').length;
 
@@ -315,7 +304,6 @@ export function getDashboard(req, res) {
     month: m,
     fees: state.feePayments.filter((p) => (p.paymentDate || '').startsWith(m) && p.amount > 0).reduce((s, p) => s + Number(p.amount || 0), 0),
     expenses: state.finance.expenses.filter((e) => e.status === 'Approved' && (e.date || '').startsWith(m)).reduce((s, e) => s + Number(e.amount || 0), 0),
-    payroll: state.payrolls.filter((p) => p.month === m).reduce((s, p) => s + Number(p.netSalary || 0), 0),
   }));
 
   res.json({
@@ -337,7 +325,6 @@ export function getDashboard(req, res) {
         feeCollectedMonth,
         outstandingFees,
         monthlyExpenses,
-        monthlyPayroll,
         pendingExpensesCount,
         pendingLeavesCount,
       },
