@@ -95,7 +95,6 @@ export const smsApi = createApi({
     getStudentAttendance: b.query({ query: (params = {}) => ({ url: '/student-attendance', params }), providesTags: ['StudentAttendance'] }),
     getStudentAttendanceSummary: b.query({ query: (params = {}) => ({ url: '/student-attendance/summary', params }), providesTags: ['StudentAttendance'] }),
     markStudentAttendance: b.mutation({ query: (body) => ({ url: '/student-attendance/mark', method: 'POST', body }), invalidatesTags: ['StudentAttendance', 'Dashboard', 'Exams', 'Records'] }),
-    sendAbsentAlert: b.mutation({ query: (body) => ({ url: '/student-attendance/absent-alert', method: 'POST', body }), invalidatesTags: ['Communication', 'Records', 'StudentAttendance'] }),
     getAttendanceReport: b.query({ query: (params = {}) => ({ url: '/attendance/report', params }), providesTags: ['Attendance'] }),
 
     getFeeStructures: b.query({ query: () => '/fees/structures', providesTags: ['Fees'] }),
@@ -233,7 +232,7 @@ export const {
   useGetDashboardQuery, useGetOutstandingReportQuery,
   useGetStudentsQuery, useGetNextAdmNoQuery, useGetNextRollNoQuery, useGetStudentQuery, useCreateStudentMutation, useUpdateStudentMutation, useArchiveStudentMutation,
   useGetSessionsQuery, useCreateSessionMutation, useUpdateSessionMutation, useActivateSessionMutation, useGetClassesQuery, useCreateClassMutation, useEditClassMutation, useDeleteClassMutation, useAddSectionToClassMutation, useUpdateClassAssignmentsMutation, useGetSubjectsQuery, useCreateSubjectMutation, useUpdateSubjectMutation, useGetPromotionPreviewQuery, usePromoteStudentsMutation, useTransferStudentMutation,
-  useGetAttendanceQuery, useMarkAttendanceMutation, useSelfCheckAttendanceMutation, useGetStudentAttendanceQuery, useGetStudentAttendanceSummaryQuery, useMarkStudentAttendanceMutation, useSendAbsentAlertMutation, useGetAttendanceReportQuery,
+  useGetAttendanceQuery, useMarkAttendanceMutation, useSelfCheckAttendanceMutation, useGetStudentAttendanceQuery, useGetStudentAttendanceSummaryQuery, useMarkStudentAttendanceMutation, useGetAttendanceReportQuery,
   useGetFeeStructuresQuery, useUpdateFeeStructureMutation, useGetFeeInvoicesQuery, useCreateFeeInvoiceMutation, useUpdateFeeInvoiceMutation, useDeleteFeeInvoiceMutation, useGenerateMonthlyInvoicesMutation, useGetFeePaymentsQuery, useCollectFeePaymentMutation, useRecordFeeRefundMutation,
   useGetFinanceSummaryQuery, useGetIncomesQuery, useCreateIncomeMutation, useUpdateIncomeMutation, useDeleteIncomeMutation, useBulkDeleteIncomesMutation, useGetExpensesQuery, useCreateExpenseMutation, useUpdateExpenseMutation, useDeleteExpenseMutation, useBulkDeleteExpensesMutation, useApproveExpenseMutation, useRejectExpenseMutation, useSaveBudgetMutation,
   useGetStaffQuery, useCreateStaffMutation, useUpdateStaffMutation, useGetLeavesQuery, useCreateLeaveMutation, useReviewLeaveMutation,

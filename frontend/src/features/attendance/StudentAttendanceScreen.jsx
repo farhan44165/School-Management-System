@@ -2,25 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import {
   AlertTriangle,
-  Bell,
   CalendarDays,
   Check,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  Clock,
   Download,
-  FileText,
   LayoutGrid,
   List,
-  MessageSquare,
   Printer,
   Save,
+  SlidersHorizontal,
   UserCheck,
-  Users,
-  XCircle,
 } from 'lucide-react';
 import {
   useGetClassesQuery,
@@ -29,14 +23,10 @@ import {
   useGetStudentAttendanceSummaryQuery,
   useGetStudentsQuery,
   useMarkStudentAttendanceMutation,
-  useSendAbsentAlertMutation,
 } from '../../services/smsApi.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { pushToast } from '../../components/ui/toastSlice.js';
-import PageHeader from '../../components/ui/PageHeader.jsx';
 import SearchInput from '../../components/ui/SearchInput.jsx';
-import Modal from '../../components/ui/Modal.jsx';
-import Badge from '../../components/ui/Badge.jsx';
 import {
   downloadCSV,
   formatPKDate,
@@ -52,32 +42,25 @@ const EMPTY = [];
 const STATUS_OPTIONS = [
   {
     code: 'Present',
-    active: 'bg-primary-600 text-white border-primary-600 shadow-sm',
+    active: 'bg-primary-600 text-white border-primary-600 shadow-xs',
     idle: 'bg-white text-slate-600 border-slate-200 hover:bg-primary-50 hover:text-primary-700',
   },
   {
     code: 'Absent',
-    active: 'bg-rose-600 text-white border-rose-600 shadow-sm',
+    active: 'bg-rose-600 text-white border-rose-600 shadow-xs',
     idle: 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-700',
   },
   {
     code: 'Late',
-    active: 'bg-amber-500 text-white border-amber-500 shadow-sm',
+    active: 'bg-amber-500 text-white border-amber-500 shadow-xs',
     idle: 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50 hover:text-amber-700',
   },
   {
     code: 'Leave',
-    active: 'bg-sky-600 text-white border-sky-600 shadow-sm',
+    active: 'bg-sky-600 text-white border-sky-600 shadow-xs',
     idle: 'bg-white text-slate-600 border-slate-200 hover:bg-sky-50 hover:text-sky-700',
   },
 ];
-
-const QUICK_REMARKS = {
-  Present: ['Regular', 'On time'],
-  Late: ['School bus late', 'Traffic delay', 'Parent drop-off late'],
-  Absent: ['Unexcused - Call parent', 'Sick - No slip', 'Family emergency'],
-  Leave: ['Approved sick leave', 'Casual leave', 'Family event'],
-};
 
 function formatTime12h(hm) {
   if (!hm) return '—';
@@ -94,9 +77,20 @@ function formatTime12h(hm) {
   return `${String(h12).padStart(2, '0')}:${mStr} ${suffix}`;
 }
 
-function resolveSavedArrival(saved) {
-  if (!saved || (saved.status !== 'Present' && saved.status !== 'Late')) return '—';
-  return formatTime12h(saved.arrivalTime || saved.markedAt || saved.updatedAt);
+function karachiNowHM() {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Karachi',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date());
+}
+
+function resolveArrivalDisplay(rec, saved) {
+  const activeStatus = rec?.status || saved?.status || '';
+  if (activeStatus !== 'Present' && activeStatus !== 'Late') return '—';
+  const raw = rec?.arrivalTime || saved?.arrivalTime || saved?.markedAt || saved?.updatedAt || '';
+  return formatTime12h(raw);
 }
 
 function getMonthDays(monthStr) {
@@ -111,8 +105,19 @@ function getMonthDays(monthStr) {
   });
 }
 
-function StudentAvatar({ student }) {
-  const initials = (student?.name || 'S')
+function formatMonthLabel(monthStr) {
+  const [y, m] = String(monthStr || '').split('-').map(Number);
+  if (!y || !m) return monthStr;
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function StudentAvatar({ student, name }) {
+  const displayName = student?.name || name || 'S';
+  const initials = displayName
     .split(/\s+/)
     .slice(0, 2)
     .map((p) => p.charAt(0).toUpperCase())
@@ -122,13 +127,13 @@ function StudentAvatar({ student }) {
     return (
       <img
         src={student.photoUrl}
-        alt={student.name}
-        className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0"
+        alt={displayName}
+        className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
       />
     );
   }
   return (
-    <div className="w-7 h-7 rounded-full bg-primary-50 border border-primary-200 text-primary-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+    <div className="w-8 h-8 rounded-full bg-primary-50 border border-primary-200 text-primary-700 font-bold text-[10px] flex items-center justify-center shrink-0">
       {initials || 'S'}
     </div>
   );
@@ -166,10 +171,9 @@ export default function StudentAttendanceScreen() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
+  const [showFilters, setShowFilters] = useState(false);
 
   const [draft, setDraft] = useState({});
-  const [sendingRowId, setSendingRowId] = useState(null);
-  const [leaveSlipStudent, setLeaveSlipStudent] = useState(null);
 
   useEffect(() => {
     if (!classId && teacherClasses.length) {
@@ -217,21 +221,25 @@ export default function StudentAttendanceScreen() {
   const monthlyRows = sumRes?.data || EMPTY;
 
   const [markAttendance, { isLoading: saving }] = useMarkStudentAttendanceMutation();
-  const [sendAlert, { isLoading: sendingBulkAlert }] = useSendAbsentAlertMutation();
 
   const isPastDateBlocked = isTeacher && date !== today;
   const hasSavedForDate = savedRows.length > 0;
 
-  // Hydrate draft from the selected date's saved records
+  // Hydrate draft from the selected date's saved records (unmarked students start blank!)
   useEffect(() => {
     if (attFetching) return;
     const map = {};
     for (const s of students) {
       const existing = savedRows.find((r) => r.studentId === s.id);
-      map[s.id] = {
-        status: existing?.status || 'Present',
-        remarks: existing?.remarks || '',
-      };
+      if (existing) {
+        const isAtt = existing.status === 'Present' || existing.status === 'Late';
+        map[s.id] = {
+          status: existing.status,
+          arrivalTime: isAtt ? (existing.arrivalTime || '') : '',
+        };
+      } else {
+        map[s.id] = { status: '', arrivalTime: '' };
+      }
     }
     setDraft(map);
     setPage(1);
@@ -254,36 +262,48 @@ export default function StudentAttendanceScreen() {
     const Late = vals.filter((v) => v.status === 'Late').length;
     const Absent = vals.filter((v) => v.status === 'Absent').length;
     const Leave = vals.filter((v) => v.status === 'Leave').length;
+    const Unmarked = vals.filter((v) => !v.status).length;
+    const marked = total - Unmarked;
     const attending = Present + Late;
-    const pct = total ? Math.round((attending / total) * 100) : 0;
+    const pct = marked ? Math.round((attending / marked) * 100) : 0;
 
     let unsavedCount = 0;
-    let pendingSmsCount = 0;
     for (const s of students) {
       const rec = draft[s.id];
       const saved = savedMap.get(s.id);
-      if (!saved) {
+      if (!rec?.status) continue; // unmarked student is not a pending save
+      if (!saved || saved.status !== rec.status) {
         unsavedCount++;
-      } else if (rec && (saved.status !== rec.status || (saved.remarks || '') !== (rec.remarks || ''))) {
+      } else if ((rec.status === 'Present' || rec.status === 'Late') && rec.arrivalTime && saved.arrivalTime && rec.arrivalTime !== saved.arrivalTime) {
         unsavedCount++;
-      }
-      if (rec?.status === 'Absent' && (!saved || saved.status !== 'Absent' || !saved.alertSent)) {
-        pendingSmsCount++;
       }
     }
 
-    return { total, Present, Late, Absent, Leave, attending, pct, unsavedCount, pendingSmsCount };
+    return { total, marked, Unmarked, Present, Late, Absent, Leave, attending, pct, unsavedCount };
   }, [draft, students, savedMap]);
+
+  const monthlySummary = useMemo(() => {
+    const totalStudents = monthlyRows.length;
+    const withData = monthlyRows.filter((r) => r.total > 0);
+    const avgPct = withData.length
+      ? Math.round(withData.reduce((s, r) => s + r.attendancePct, 0) / withData.length)
+      : 0;
+    const below75 = withData.filter((r) => r.attendancePct < 75).length;
+    const maxDays = monthlyRows.reduce((m, r) => Math.max(m, r.total || 0), 0);
+    const perfect = withData.filter((r) => r.attendancePct === 100).length;
+    return { totalStudents, avgPct, below75, maxDays, perfect };
+  }, [monthlyRows]);
 
   const filteredStudents = useMemo(() => {
     return students.filter((s) => {
       if (!matchesSearch(search, s.name, s.fatherName, String(s.rollNo || ''), isTeacher ? '' : s.admissionNo, s.phone)) return false;
-      const st = draft[s.id]?.status || 'Present';
+      const st = draft[s.id]?.status || '';
       if (statusFilter === 'PRESENT_GROUP') return st === 'Present' || st === 'Late';
+      if (statusFilter === 'UNMARKED') return !st;
       if (statusFilter !== 'ALL' && st !== statusFilter) return false;
       return true;
     });
-  }, [students, search, statusFilter, draft]);
+  }, [students, search, statusFilter, draft, isTeacher]);
 
   const effectiveSize = pageSize === 'ALL' ? Math.max(1, filteredStudents.length) : pageSize;
   const totalPages = Math.max(1, Math.ceil(filteredStudents.length / effectiveSize));
@@ -300,7 +320,7 @@ export default function StudentAttendanceScreen() {
       if (lowAttOnly && (r.total === 0 || r.attendancePct >= 75)) return false;
       return true;
     });
-  }, [monthlyRows, search, lowAttOnly]);
+  }, [monthlyRows, search, lowAttOnly, isTeacher]);
 
   const monthDays = useMemo(() => getMonthDays(month), [month]);
 
@@ -326,86 +346,62 @@ export default function StudentAttendanceScreen() {
 
   const setStudentStatus = (studentId, nextStatus) => {
     setDraft((prev) => {
-      const cur = prev[studentId] || { status: 'Present', remarks: '' };
+      const cur = prev[studentId] || { status: '', arrivalTime: '' };
+      const isAtt = nextStatus === 'Present' || nextStatus === 'Late';
+      // Capture exact tap/click time when marking Present or Late
+      const nextArrival = isAtt
+        ? (cur.status === nextStatus && cur.arrivalTime ? cur.arrivalTime : karachiNowHM())
+        : '';
       return {
         ...prev,
-        [studentId]: { ...cur, status: nextStatus },
+        [studentId]: { status: nextStatus, arrivalTime: nextArrival },
       };
-    });
-  };
-
-  const updateStudentRemarks = (studentId, remarks) => {
-    setDraft((prev) => {
-      const cur = prev[studentId] || { status: 'Present', remarks: '' };
-      return { ...prev, [studentId]: { ...cur, remarks } };
     });
   };
 
   const markAllPresent = () => {
-    const next = {};
-    for (const s of students) {
-      next[s.id] = {
-        status: 'Present',
-        remarks: draft[s.id]?.remarks || '',
-      };
-    }
-    setDraft(next);
-    dispatch(pushToast({ message: `Marked all ${students.length} student(s) Present in draft. Click Save Attendance to record.` }));
-  };
-
-  const saveAllDraft = async () => {
-    const records = students.map((s) => ({
-      studentId: s.id,
-      status: draft[s.id]?.status || 'Present',
-      remarks: draft[s.id]?.remarks || '',
-    }));
-    await markAttendance({ date, classId, section, records }).unwrap();
+    const nowHM = karachiNowHM();
+    setDraft((prev) => {
+      const next = {};
+      for (const s of students) {
+        const cur = prev[s.id];
+        const keepTime = (cur?.status === 'Present' || cur?.status === 'Late') && cur?.arrivalTime;
+        next[s.id] = {
+          status: 'Present',
+          arrivalTime: keepTime ? cur.arrivalTime : nowHM,
+        };
+      }
+      return next;
+    });
+    dispatch(pushToast({ message: `Marked all ${students.length} student(s) Present at ${formatTime12h(nowHM)}. Click Save Attendance to record.` }));
   };
 
   const handleSave = async () => {
     if (!students.length) return;
+    const records = students
+      .map((s) => {
+        const rec = draft[s.id];
+        if (!rec?.status) return null;
+        const isAtt = rec.status === 'Present' || rec.status === 'Late';
+        return {
+          studentId: s.id,
+          status: rec.status,
+          arrivalTime: isAtt ? (rec.arrivalTime || karachiNowHM()) : '',
+        };
+      })
+      .filter(Boolean);
+
+    if (!records.length) {
+      dispatch(pushToast({ type: 'error', message: 'Please mark at least one student before saving.' }));
+      return;
+    }
+
     try {
-      await saveAllDraft();
-      dispatch(pushToast({ message: `Saved attendance for ${selectedClassObj?.name || 'Class'} (${formatPKDate(date)}).` }));
+      await markAttendance({ date, classId, section, records }).unwrap();
+      dispatch(pushToast({ message: `Saved attendance for ${records.length} student(s) (${formatPKDate(date)}).` }));
       refetchDaily();
     } catch (err) {
       dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Could not save student attendance.' }));
-    }
-  };
-
-  const handleBulkAbsentAlert = async () => {
-    try {
-      if (summary.unsavedCount > 0 && canMark && !isPastDateBlocked) {
-        await saveAllDraft();
-      }
-      const res = await sendAlert({ date, classId, section }).unwrap();
-      dispatch(pushToast({ message: `Absent SMS alert sent for ${res.data?.sentCount || 0} student(s).` }));
-      refetchDaily();
-    } catch (err) {
-      dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Could not send absent SMS alerts.' }));
-    }
-  };
-
-  const handleRowSmsAlert = async (student, currentStatus) => {
-    setSendingRowId(student.id);
-    try {
-      const saved = savedMap.get(student.id);
-      if ((!saved || saved.status !== currentStatus) && canMark && !isPastDateBlocked) {
-        await saveAllDraft();
-      }
-      await sendAlert({
-        date,
-        classId,
-        section,
-        studentId: student.id,
-        allowAnyStatus: currentStatus !== 'Absent',
-      }).unwrap();
-      dispatch(pushToast({ message: `SMS Alert sent to ${student.name}'s guardian (${student.phone || 'logged'}).` }));
-      refetchDaily();
-    } catch (err) {
-      dispatch(pushToast({ type: 'error', message: err?.data?.message || 'Save attendance first before sending SMS.' }));
-    } finally {
-      setSendingRowId(null);
     }
   };
 
@@ -418,17 +414,16 @@ export default function StudentAttendanceScreen() {
         const saved = savedMap.get(s.id);
         return {
           AdmissionNo: s.admissionNo,
+          RollNo: s.rollNo ?? '',
           StudentName: s.name,
           FatherName: s.fatherName,
           Phone: s.phone,
           Class: selectedClassObj?.name || classId,
           Section: s.section,
           Date: formatPKDate(date),
-          Status: rec.status || 'Present',
-          ArrivalTime: saved ? formatTime12h(saved.arrivalTime) : 'Not Saved',
-          Remarks: rec.remarks || '',
+          Status: rec.status || 'Unmarked',
+          ArrivalTime: rec.status ? resolveArrivalDisplay(rec, saved) : '—',
           SavedOnServer: saved ? 'Yes' : 'No',
-          SMSSent: saved?.alertSent ? 'Yes' : 'No',
         };
       })
     );
@@ -440,6 +435,7 @@ export default function StudentAttendanceScreen() {
       `monthly-attendance-${selectedClassObj?.name || classId}-${month}.csv`,
       filteredMonthlyRows.map((r) => ({
         AdmissionNo: r.admissionNo,
+        RollNo: r.rollNo ?? '',
         StudentName: r.studentName,
         FatherName: r.fatherName,
         Class: r.className,
@@ -458,270 +454,410 @@ export default function StudentAttendanceScreen() {
     setStatusFilter((cur) => (cur === target ? 'ALL' : target));
   };
 
-  const leaveSlipSaved = leaveSlipStudent ? savedMap.get(leaveSlipStudent.id) : null;
-  const leaveSlipDraft = leaveSlipStudent ? draft[leaveSlipStudent.id] : null;
-
   return (
-    <div className="space-y-3.5 sm:space-y-4">
-      {/* Compact Header — matches Staff & Admission screens */}
-      <div className="flex items-center justify-between gap-2.5 no-print">
-        <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight truncate">Student Attendance</h1>
-          <p className="text-xs text-slate-500 mt-0.5 hidden sm:block">
-            {isTeacher
-              ? 'Mark daily attendance, view monthly registers, and notify parents for your assigned class'
-              : user?.role === ROLE_NAMES.STAFF
-              ? 'View and print daily attendance lists and monthly attendance summaries'
-              : 'Mark daily attendance, review past dates, print registers, and notify guardians'}
-          </p>
+    <div className="space-y-3">
+      {/* Compact Header — Title + Tabs + Export / Print */}
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 no-print">
+        <div className="flex items-center justify-between gap-2.5 min-w-0">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight truncate">Student Attendance</h1>
+            <p className="text-[11px] text-slate-500 hidden sm:block truncate">
+              {isTeacher
+                ? 'Mark daily attendance and review monthly registers for your class'
+                : user?.role === ROLE_NAMES.STAFF
+                ? 'View and print daily and monthly student attendance'
+                : 'Mark daily attendance, review past dates, and print registers'}
+            </p>
+          </div>
+          {/* Compact actions (below xl) */}
+          <div className="flex xl:hidden items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={tab === 'monthly' ? exportMonthly : exportDaily}
+              disabled={tab === 'monthly' ? !filteredMonthlyRows.length : !filteredStudents.length}
+              title="Export CSV"
+              aria-label="Export CSV"
+              className="h-9 px-2.5 sm:px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Export</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="h-9 px-3 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <Printer className="w-3.5 h-3.5" /> Print
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={tab === 'monthly' ? exportMonthly : exportDaily}
-            disabled={tab === 'monthly' ? !filteredMonthlyRows.length : !filteredStudents.length}
-            title="Export Register"
-            aria-label="Export Register"
-            className="h-9 px-2.5 sm:px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-50 transition-colors"
-          >
-            <Download className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">Export</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            title={tab === 'monthly' ? 'Print Summary' : 'Print List'}
-            aria-label={tab === 'monthly' ? 'Print Summary' : 'Print List'}
-            className="h-9 px-2.5 sm:px-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors"
-          >
-            <Printer className="w-3.5 h-3.5 shrink-0" />
-            <span>Print</span>
-          </button>
-        </div>
-      </div>
 
-      {/* Mode Tabs */}
-      <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 w-full sm:w-auto shadow-sm no-print">
-        <button
-          type="button"
-          onClick={() => setTab('daily')}
-          className={`px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-            tab === 'daily' ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          <UserCheck className="w-3.5 h-3.5" /> Daily Attendance
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('monthly')}
-          className={`px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-            tab === 'monthly' ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          <CalendarDays className="w-3.5 h-3.5" /> Monthly Register
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Mode Tabs */}
+          <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 w-full sm:w-auto shadow-xs">
+            <button
+              type="button"
+              onClick={() => setTab('daily')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                tab === 'daily' ? 'bg-primary-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5" /> Daily
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('monthly')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                tab === 'monthly' ? 'bg-primary-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <CalendarDays className="w-3.5 h-3.5" /> Monthly Register
+            </button>
+          </div>
+
+          {/* Wide desktop actions (xl+) */}
+          <div className="hidden xl:flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={tab === 'monthly' ? exportMonthly : exportDaily}
+              disabled={tab === 'monthly' ? !filteredMonthlyRows.length : !filteredStudents.length}
+              className="h-9 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5" /> Export
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="h-9 px-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <Printer className="w-3.5 h-3.5" /> Print
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Past-Date Read-Only Warning */}
       {tab === 'daily' && isPastDateBlocked && (
-        <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 no-print">
+        <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 no-print">
           Viewing past attendance ({formatPKDate(date)}) in read-only mode. Only Principal or School Admin can edit past dates.
         </div>
       )}
 
-      {/* Sleek Hero KPI Card (Daily Tab — matches Dashboard & StaffScreen) */}
+      {/* Balanced Teal Hero KPI Card (Daily Tab — matches Dashboard & StaffScreen) */}
       {tab === 'daily' && (
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0a6560] via-[#0d8a8e] to-[#0a7a7e] text-white shadow-lg no-print">
           <div className="pointer-events-none absolute -top-16 -right-16 w-52 h-52 rounded-full bg-white/10 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-20 -left-16 w-56 h-56 rounded-full bg-teal-200/10 blur-3xl" />
 
-          <div className="relative px-4 pt-4 pb-3 sm:px-5 sm:pt-5 flex items-start justify-between gap-3">
+          {/* Top row: Eyebrow + Big % + Status pill */}
+          <div className="relative px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-4 flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase text-white/65">
+              <p className="text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase text-white/65 truncate">
                 {selectedClassObj?.name || 'Class'}{section ? ` · Sec ${section}` : ''} · {formatPKDate(date)}
               </p>
-              <div className="flex items-baseline gap-2.5 mt-1">
+              <div className="flex items-baseline gap-2.5 mt-1.5">
                 <span className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none">{summary.pct}%</span>
-                <span className="text-xs font-semibold text-white/85 whitespace-nowrap">{summary.attending} / {summary.total} present</span>
+                <span className="text-xs sm:text-sm font-semibold text-white/85 whitespace-nowrap">{summary.attending} / {summary.total} present</span>
               </div>
             </div>
             <div className="shrink-0">
               {attFetching ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 border border-white/15 text-[10px] font-semibold text-white">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/15 border border-white/15 text-[10px] sm:text-[11px] font-semibold text-white">
                   Loading...
                 </span>
               ) : hasSavedForDate ? (
                 summary.unsavedCount > 0 ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/25 border border-amber-300/40 text-[10px] font-bold text-amber-100 whitespace-nowrap">
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-400/25 border border-amber-300/40 text-[10px] sm:text-[11px] font-bold text-amber-100 whitespace-nowrap">
                     {summary.unsavedCount} unsaved
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-400/25 border border-emerald-300/35 text-[10px] font-bold text-emerald-50 whitespace-nowrap">
-                    <Check className="w-3 h-3" /> Saved
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-400/25 border border-emerald-300/35 text-[10px] sm:text-[11px] font-bold text-emerald-50 whitespace-nowrap">
+                    <Check className="w-3.5 h-3.5" /> Saved
                   </span>
                 )
               ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[10px] font-semibold text-white/95 whitespace-nowrap">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[10px] sm:text-[11px] font-semibold text-white/95 whitespace-nowrap">
                   Not Marked
                 </span>
               )}
             </div>
           </div>
 
-          <div className="relative mx-4 sm:mx-5 border-t border-white/10" />
+          <div className="relative mx-4 sm:mx-6 border-t border-white/10" />
+
+          {/* Bottom row: 4-col clickable filter strip */}
+          <div className="relative grid grid-cols-4 divide-x divide-white/10">
+            {[
+              { id: 'ALL', label: 'Total', value: summary.total, tone: 'text-white/65' },
+              { id: 'PRESENT_GROUP', label: 'Present', value: summary.attending, tone: 'text-emerald-200' },
+              { id: 'Absent', label: 'Absent', value: summary.Absent, tone: 'text-rose-200' },
+              { id: 'Leave', label: 'Leave', value: summary.Leave, tone: 'text-amber-200' },
+            ].map((stat) => (
+              <button
+                key={stat.id}
+                type="button"
+                onClick={() => (stat.id === 'ALL' ? setStatusFilter('ALL') : toggleStatusFilter(stat.id))}
+                className={`text-left px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0 transition-colors cursor-pointer ${
+                  statusFilter === stat.id ? 'bg-white/15' : 'hover:bg-white/5'
+                }`}
+              >
+                <div className={`text-[10px] font-semibold uppercase tracking-wide truncate ${stat.tone}`}>{stat.label}</div>
+                <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{stat.value}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Balanced Teal Hero KPI Card (Monthly Tab — matches Dashboard & StaffScreen) */}
+      {tab === 'monthly' && (
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0a6560] via-[#0d8a8e] to-[#0a7a7e] text-white shadow-lg no-print">
+          <div className="pointer-events-none absolute -top-16 -right-16 w-52 h-52 rounded-full bg-white/10 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 -left-16 w-56 h-56 rounded-full bg-teal-200/10 blur-3xl" />
+
+          <div className="relative px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-4 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase text-white/65 truncate">
+                {selectedClassObj?.name || 'Class'}{section ? ` · Sec ${section}` : ''} · {formatMonthLabel(month)}
+              </p>
+              <div className="flex items-baseline gap-2.5 mt-1.5">
+                <span className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none">{monthlySummary.avgPct}%</span>
+                <span className="text-xs sm:text-sm font-semibold text-white/85 whitespace-nowrap">class average</span>
+              </div>
+            </div>
+            {sumFetching && (
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/15 border border-white/15 text-[10px] sm:text-[11px] font-semibold text-white">
+                Updating...
+              </span>
+            )}
+          </div>
+
+          <div className="relative mx-4 sm:mx-6 border-t border-white/10" />
 
           <div className="relative grid grid-cols-4 divide-x divide-white/10">
+            <div className="px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-white/65 truncate">Students</div>
+              <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{monthlySummary.totalStudents}</div>
+            </div>
+            <div className="px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-sky-200 truncate">Days</div>
+              <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{monthlySummary.maxDays}</div>
+            </div>
+            <div className="px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-200 truncate">100%</div>
+              <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{monthlySummary.perfect}</div>
+            </div>
             <button
               type="button"
-              onClick={() => setStatusFilter('ALL')}
-              className={`text-left px-3 py-2.5 sm:px-4 sm:py-3 transition-colors cursor-pointer ${
-                statusFilter === 'ALL' ? 'bg-white/15' : 'hover:bg-white/5'
+              onClick={() => setLowAttOnly((v) => !v)}
+              className={`text-left px-3 py-3 sm:px-6 sm:py-3.5 flex flex-col justify-center min-w-0 transition-colors cursor-pointer ${
+                lowAttOnly ? 'bg-rose-500/35' : 'hover:bg-white/5'
               }`}
             >
-              <div className="text-[10px] font-semibold text-white/65 uppercase tracking-wide">Total</div>
-              <div className="text-base sm:text-lg font-bold tabular-nums leading-tight mt-0.5">{summary.total}</div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => toggleStatusFilter('PRESENT_GROUP')}
-              className={`text-left px-3 py-2.5 sm:px-4 sm:py-3 transition-colors cursor-pointer ${
-                statusFilter === 'PRESENT_GROUP' ? 'bg-white/15' : 'hover:bg-white/5'
-              }`}
-            >
-              <div className="text-[10px] font-semibold text-emerald-200 uppercase tracking-wide">Present</div>
-              <div className="text-base sm:text-lg font-bold tabular-nums leading-tight mt-0.5">{summary.attending}</div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => toggleStatusFilter('Absent')}
-              className={`text-left px-3 py-2.5 sm:px-4 sm:py-3 transition-colors cursor-pointer ${
-                statusFilter === 'Absent' ? 'bg-white/15' : 'hover:bg-white/5'
-              }`}
-            >
-              <div className="text-[10px] font-semibold text-rose-200 uppercase tracking-wide">Absent</div>
-              <div className="text-base sm:text-lg font-bold tabular-nums leading-tight mt-0.5">{summary.Absent}</div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => toggleStatusFilter('Leave')}
-              className={`text-left px-3 py-2.5 sm:px-4 sm:py-3 transition-colors cursor-pointer ${
-                statusFilter === 'Leave' ? 'bg-white/15' : 'hover:bg-white/5'
-              }`}
-            >
-              <div className="text-[10px] font-semibold text-amber-200 uppercase tracking-wide">Leave</div>
-              <div className="text-base sm:text-lg font-bold tabular-nums leading-tight mt-0.5">{summary.Leave}</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-rose-200 truncate">&lt; 75%</div>
+              <div className="text-lg sm:text-xl font-bold tabular-nums leading-tight mt-0.5">{monthlySummary.below75}</div>
             </button>
           </div>
         </div>
       )}
 
-      {/* Compact Filter & Search Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5 no-print">
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-wrap lg:items-end gap-2 sm:gap-2.5">
-          <div className="min-w-0">
-            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Class</label>
-            <select
-              value={classId}
-              onChange={(e) => {
-                setClassId(e.target.value);
-                setSection('');
-              }}
-              className="w-full lg:w-auto lg:min-w-[135px] px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
-            >
-              {teacherClasses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="min-w-0">
-            <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Section</label>
-            <select
-              value={section}
-              onChange={(e) => setSection(e.target.value)}
-              className="w-full lg:w-auto lg:min-w-[120px] px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
-            >
-              <option value="">All Sections</option>
-              {sections.map((sec) => (
-                <option key={sec} value={sec}>
-                  Section {sec}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {tab === 'daily' ? (
-            <div className="col-span-2 sm:col-span-1 min-w-0">
-              <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Date (PKT)</label>
-              <input
-                type="date"
-                value={date}
-                max={today}
-                onChange={(e) => handleDateChange(e.target.value)}
-                className="w-full lg:w-auto px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
-              />
-            </div>
-          ) : (
-            <div className="col-span-2 sm:col-span-1 min-w-0">
-              <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Month</label>
-              <input
-                type="month"
-                value={month}
-                max={currentMonth}
-                onChange={(e) => handleMonthChange(e.target.value)}
-                className="w-full lg:w-auto px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
-              />
-            </div>
-          )}
-
-          <div className="col-span-2 sm:col-span-1 lg:flex-1 lg:min-w-[200px] min-w-0">
-            <label className="hidden sm:block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Search</label>
+      {/* Clean Search + Collapsible Filters Bar (hidden by default on ALL screens) */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-2.5 sm:p-3 shadow-xs space-y-2.5 no-print">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex-1 min-w-[160px]">
             <SearchInput
               value={search}
               onChange={setSearch}
-              placeholder={isTeacher ? 'Search name, roll no, father...' : 'Search name, roll, adm no...'}
+              placeholder={isTeacher ? 'Search name, roll no...' : 'Search name, roll, adm no...'}
             />
           </div>
-        </div>
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-expanded={showFilters}
+            aria-label="Toggle filters"
+            className={`h-[36px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+              showFilters
+                ? 'bg-primary-600 text-white border-primary-600 shadow-xs'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Filters</span>
+          </button>
 
-        {tab === 'monthly' && (
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-            <div className="inline-flex rounded-xl border border-slate-200 overflow-hidden bg-white">
+          {tab === 'daily' && canMark && !isPastDateBlocked && (
+            <div className="hidden sm:flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setMonthlyView('summary')}
-                className={`px-3 py-1.5 text-xs font-semibold flex items-center gap-1 ${
-                  monthlyView === 'summary' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
-                }`}
+                onClick={markAllPresent}
+                disabled={!students.length}
+                className="h-[36px] px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
               >
-                <List className="w-3.5 h-3.5" /> Summary
+                <UserCheck className="w-3.5 h-3.5 shrink-0" /> Mark All Present
               </button>
               <button
                 type="button"
-                onClick={() => setMonthlyView('matrix')}
-                className={`px-3 py-1.5 text-xs font-semibold flex items-center gap-1 border-l border-slate-200 ${
-                  monthlyView === 'matrix' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
-                }`}
+                disabled={saving || !students.length || summary.marked === 0}
+                onClick={handleSave}
+                className="h-[36px] px-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50 whitespace-nowrap"
               >
-                <LayoutGrid className="w-3.5 h-3.5" /> Day Grid
+                <Save className="w-3.5 h-3.5 shrink-0" />
+                {saving ? 'Saving...' : 'Save Attendance'}
+                {summary.unsavedCount > 0 && (
+                  <span className="ml-0.5 px-1.5 py-0.5 bg-white/20 rounded-full text-[10px] font-bold">
+                    {summary.unsavedCount}
+                  </span>
+                )}
               </button>
             </div>
+          )}
+        </div>
+
+        {/* Mobile action buttons row (Daily tab only) */}
+        {tab === 'daily' && canMark && !isPastDateBlocked && (
+          <div className="grid grid-cols-2 sm:hidden gap-2">
             <button
               type="button"
-              onClick={() => setLowAttOnly((v) => !v)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition-colors ${
-                lowAttOnly
-                  ? 'bg-rose-50 text-rose-700 border-rose-200'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-              }`}
+              onClick={markAllPresent}
+              disabled={!students.length}
+              className="h-9 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
             >
-              <AlertTriangle className="w-3.5 h-3.5" /> Below 75%
+              <UserCheck className="w-3.5 h-3.5 shrink-0" /> Mark All Present
             </button>
+            <button
+              type="button"
+              disabled={saving || !students.length || summary.marked === 0}
+              onClick={handleSave}
+              className="h-9 px-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs disabled:opacity-50 whitespace-nowrap"
+            >
+              <Save className="w-3.5 h-3.5 shrink-0" />
+              {saving ? 'Saving...' : 'Save Attendance'}
+              {summary.unsavedCount > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.5 bg-white/20 rounded-full text-[10px] font-bold">
+                  {summary.unsavedCount}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* Expandable Filters panel (shown only when Filters button is clicked) */}
+        {showFilters && (
+          <div className="pt-2.5 border-t border-slate-100 space-y-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+              <div>
+                <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Class</label>
+                <select
+                  aria-label="Class"
+                  value={classId}
+                  onChange={(e) => {
+                    setClassId(e.target.value);
+                    setSection('');
+                  }}
+                  className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
+                >
+                  {teacherClasses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Section</label>
+                <select
+                  aria-label="Section"
+                  value={section}
+                  onChange={(e) => setSection(e.target.value)}
+                  className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
+                >
+                  <option value="">All Sections</option>
+                  {sections.map((sec) => (
+                    <option key={sec} value={sec}>
+                      Section {sec}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="col-span-2 sm:col-span-1">
+                <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1">
+                  {tab === 'daily' ? 'Date (PKT)' : 'Month'}
+                </label>
+                {tab === 'daily' ? (
+                  <input
+                    aria-label="Attendance date"
+                    type="date"
+                    value={date}
+                    max={today}
+                    onChange={(e) => handleDateChange(e.target.value)}
+                    className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
+                  />
+                ) : (
+                  <input
+                    aria-label="Attendance month"
+                    type="month"
+                    value={month}
+                    max={currentMonth}
+                    onChange={(e) => handleMonthChange(e.target.value)}
+                    className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-white"
+                  />
+                )}
+              </div>
+
+              {tab === 'monthly' && (
+                <div className="col-span-2 sm:col-span-3 lg:col-span-1 flex items-end gap-2">
+                  <div className="inline-flex rounded-xl border border-slate-200 overflow-hidden bg-white flex-1">
+                    <button
+                      type="button"
+                      onClick={() => setMonthlyView('summary')}
+                      className={`flex-1 px-2.5 py-2 text-xs font-semibold flex items-center justify-center gap-1 ${
+                        monthlyView === 'summary' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <List className="w-3.5 h-3.5" /> Summary
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMonthlyView('matrix')}
+                      className={`flex-1 px-2.5 py-2 text-xs font-semibold flex items-center justify-center gap-1 border-l border-slate-200 ${
+                        monthlyView === 'matrix' ? 'bg-primary-50 text-primary-700' : 'bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5" /> Grid
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {tab === 'daily' && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                {[
+                  { id: 'ALL', label: `All (${summary.total})` },
+                  ...(summary.Unmarked > 0 ? [{ id: 'UNMARKED', label: `Unmarked (${summary.Unmarked})` }] : []),
+                  { id: 'Present', label: `Present (${summary.Present})` },
+                  { id: 'Late', label: `Late (${summary.Late})` },
+                  { id: 'Absent', label: `Absent (${summary.Absent})` },
+                  { id: 'Leave', label: `Leave (${summary.Leave})` },
+                ].map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setStatusFilter(pill.id)}
+                    className={`px-2.5 py-1 rounded-full font-semibold border transition-colors whitespace-nowrap ${
+                      statusFilter === pill.id
+                        ? 'bg-primary-600 text-white border-primary-600'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -729,224 +865,112 @@ export default function StudentAttendanceScreen() {
       {/* TAB 1: DAILY ATTENDANCE */}
       {tab === 'daily' && (
         <>
-
-          {/* Quick Status Filter Pills + Daily Marking Actions */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:px-3.5 sm:py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 shadow-sm no-print">
-            <div className="flex items-center gap-1.5 text-[11px] overflow-x-auto hide-scroll pb-0.5 lg:pb-0">
-              <span className="text-slate-400 font-semibold mr-0.5 shrink-0">Filter:</span>
-              {[
-                { id: 'ALL', label: `All (${summary.total})` },
-                { id: 'Present', label: `Present (${summary.Present})` },
-                { id: 'Late', label: `Late (${summary.Late})` },
-                { id: 'Absent', label: `Absent (${summary.Absent})` },
-                { id: 'Leave', label: `Leave (${summary.Leave})` },
-              ].map((pill) => (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => setStatusFilter(pill.id)}
-                  className={`px-2.5 py-1.5 sm:py-1 rounded-full font-semibold border transition-colors whitespace-nowrap shrink-0 ${
-                    statusFilter === pill.id
-                      ? 'bg-primary-600 text-white border-primary-600 shadow-xs'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
-
-            {canMark && !isPastDateBlocked && (
-              <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-                <button
-                  type="button"
-                  onClick={markAllPresent}
-                  disabled={!students.length}
-                  className="flex-1 sm:flex-none h-9 sm:h-8 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl sm:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
-                >
-                  <UserCheck className="w-3.5 h-3.5 shrink-0" /> Mark All Present
-                </button>
-                {summary.Absent > 0 && (
-                  <button
-                    type="button"
-                    disabled={sendingBulkAlert}
-                    onClick={handleBulkAbsentAlert}
-                    className="flex-1 sm:flex-none h-9 sm:h-8 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl sm:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
-                  >
-                    <Bell className="w-3.5 h-3.5 shrink-0" />
-                    {sendingBulkAlert ? 'Sending...' : `Absent SMS (${summary.Absent})`}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={saving || !students.length}
-                  onClick={handleSave}
-                  className="flex-1 sm:flex-none h-9 sm:h-8 px-3.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl sm:rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50 whitespace-nowrap"
-                >
-                  <Save className="w-3.5 h-3.5 shrink-0" />
-                  {saving ? 'Saving...' : 'Save Attendance'}
-                  {summary.unsavedCount > 0 && (
-                    <span className="ml-0.5 px-1.5 py-0.5 bg-white/20 rounded-full text-[10px] font-bold">
-                      {summary.unsavedCount}
-                    </span>
-                  )}
-                </button>
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs no-print">
+            {/* Mobile / Small Tablet — clean compact single-row list with inline P/A/L/Lv segmented pill */}
+            <div className="md:hidden">
+              <div className="px-3.5 py-2 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between text-[10px] font-semibold text-slate-400 uppercase tracking-wide">
+                <span>Student</span>
+                <span className="tracking-normal normal-case font-medium">
+                  <strong className="text-primary-600">P</strong> Present ·{' '}
+                  <strong className="text-rose-600">A</strong> Absent ·{' '}
+                  <strong className="text-amber-600">L</strong> Late ·{' '}
+                  <strong className="text-sky-600">Lv</strong> Leave
+                </span>
               </div>
-            )}
-          </div>
+              <div className="divide-y divide-slate-100">
+                {visibleStudents.length === 0 ? (
+                  <div className="px-4 py-10 text-center text-slate-400 text-xs">
+                    {students.length === 0
+                      ? 'No active students found in this class/section.'
+                      : 'No students match your current search or status filter.'}
+                  </div>
+                ) : (
+                  visibleStudents.map((s) => {
+                    const rec = draft[s.id] || { status: '', arrivalTime: '' };
+                    const saved = savedMap.get(s.id);
+                    const isModified = Boolean(rec.status) && (!saved || saved.status !== rec.status);
+                    const arrivalDisplay = resolveArrivalDisplay(rec, saved);
 
-          {/* Daily Attendance: Mobile Touch Cards + Desktop Table (Screen Only) */}
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm no-print">
-            {/* Mobile / Small Tablet Cards — all status buttons immediately visible without sideways scrolling */}
-            <div className="md:hidden divide-y divide-slate-100">
-              {visibleStudents.length === 0 ? (
-                <div className="px-4 py-10 text-center text-slate-400 text-xs">
-                  {students.length === 0
-                    ? 'No active students found in this class/section.'
-                    : 'No students match your current search or status filter.'}
-                </div>
-              ) : (
-                visibleStudents.map((s) => {
-                  const rec = draft[s.id] || { status: 'Present', remarks: '' };
-                  const saved = savedMap.get(s.id);
-                  const isModified =
-                    !saved ||
-                    saved.status !== rec.status ||
-                    (saved.remarks || '') !== (rec.remarks || '');
-                  const quickList = QUICK_REMARKS[rec.status] || [];
-                  const isRowSending = sendingRowId === s.id;
+                    const shortCode = { Present: 'P', Absent: 'A', Late: 'L', Leave: 'Lv' };
 
-                  return (
-                    <div key={s.id} className="p-3.5 space-y-2.5">
-                      {/* Student identity row */}
-                      <div className="flex items-start gap-2.5">
+                    return (
+                      <div key={s.id} className="px-3 py-2.5 flex items-center gap-2.5 active:bg-slate-50/80 transition-colors">
                         <StudentAvatar student={s} />
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-sm font-bold text-slate-900 truncate">{s.name}</span>
-                            {saved && !isModified && (
-                              <span className="text-[9px] px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded-full font-semibold shrink-0">
-                                Saved
-                              </span>
-                            )}
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-[13px] font-semibold text-slate-900 truncate leading-tight">
+                              {s.name}
+                            </span>
                             {saved && isModified && (
-                              <span className="text-[9px] px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded-full font-semibold shrink-0">
-                                Edited
-                              </span>
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" title="Edited (unsaved)" />
+                            )}
+                            {!saved && rec.status && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0" title="Marked (unsaved)" />
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
-                            {!isTeacher && <span className="font-mono font-semibold text-primary-700">{s.admissionNo}</span>}
-                            <span className="font-mono font-semibold text-slate-700">Roll #{s.rollNo ?? '—'}</span>
-                            <span className="text-slate-300">·</span>
-                            <span>Sec {s.section}</span>
-                            {s.fatherName && (
-                              <>
-                                <span className="text-slate-300">·</span>
-                                <span className="truncate max-w-[140px]">{s.fatherName}</span>
-                              </>
-                            )}
+                          <div className="text-[10.5px] text-slate-400 truncate mt-0.5 leading-tight font-mono">
+                            <span className="font-semibold text-slate-600">#{s.rollNo ?? '—'}</span>
+                            {!isTeacher && s.admissionNo ? ` · ${s.admissionNo}` : ''}
+                            {(rec.status === 'Present' || rec.status === 'Late') && arrivalDisplay !== '—' ? (
+                              <span className="text-slate-500"> · {arrivalDisplay}</span>
+                            ) : null}
                           </div>
                         </div>
-                      </div>
 
-                      {/* Full-width 4-button status selector */}
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {STATUS_OPTIONS.map((opt) => {
-                          const active = rec.status === opt.code;
-                          return (
-                            <button
-                              key={opt.code}
-                              type="button"
-                              disabled={!canMark || isPastDateBlocked}
-                              onClick={() => setStudentStatus(s.id, opt.code)}
-                              className={`min-h-[38px] px-1 rounded-xl border text-[11px] font-bold transition-all active:scale-95 disabled:opacity-60 ${
-                                active ? opt.active + ' shadow-xs' : opt.idle
-                              }`}
-                            >
-                              {opt.code}
-                            </button>
-                          );
-                        })}
+                        {/* Compact segmented status pill */}
+                        <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100 border border-slate-200/70 shrink-0">
+                          {STATUS_OPTIONS.map((opt) => {
+                            const active = rec.status === opt.code;
+                            const activeBg =
+                              opt.code === 'Present'
+                                ? 'bg-primary-600 text-white shadow-xs'
+                                : opt.code === 'Absent'
+                                ? 'bg-rose-600 text-white shadow-xs'
+                                : opt.code === 'Late'
+                                ? 'bg-amber-500 text-white shadow-xs'
+                                : 'bg-sky-600 text-white shadow-xs';
+                            return (
+                              <button
+                                key={opt.code}
+                                type="button"
+                                aria-label={`${s.name}: ${opt.code}`}
+                                disabled={!canMark || isPastDateBlocked}
+                                onClick={() => setStudentStatus(s.id, opt.code)}
+                                className={`w-8 h-8 rounded-lg text-[11px] font-bold transition-all active:scale-95 disabled:opacity-50 ${
+                                  active
+                                    ? activeBg
+                                    : 'text-slate-500 hover:text-slate-800 hover:bg-white/60'
+                                }`}
+                              >
+                                {shortCode[opt.code]}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-
-                      {/* Remarks + SMS / Leave Slip action */}
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          list={`rem_mob_${s.id}`}
-                          disabled={!canMark || isPastDateBlocked}
-                          placeholder={quickList[0] || 'Optional remark...'}
-                          value={rec.remarks}
-                          onChange={(e) => updateStudentRemarks(s.id, e.target.value)}
-                          className="flex-1 min-w-0 px-2.5 py-2 border border-slate-200 rounded-xl text-[11px] bg-slate-50/70 focus:bg-white disabled:bg-slate-50"
-                        />
-                        <datalist id={`rem_mob_${s.id}`}>
-                          {quickList.map((txt) => (
-                            <option key={txt} value={txt} />
-                          ))}
-                        </datalist>
-                        {rec.status === 'Leave' ? (
-                          <button
-                            type="button"
-                            onClick={() => setLeaveSlipStudent(s)}
-                            className="h-[34px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
-                          >
-                            <FileText className="w-3.5 h-3.5" /> Slip
-                          </button>
-                        ) : rec.status === 'Absent' ? (
-                          <button
-                            type="button"
-                            disabled={isRowSending || (!saved && (!canMark || isPastDateBlocked))}
-                            onClick={() => handleRowSmsAlert(s, 'Absent')}
-                            className={`h-[34px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap ${
-                              saved?.alertSent
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-amber-500 text-white border-amber-500 shadow-xs'
-                            }`}
-                          >
-                            {saved?.alertSent ? <><Check className="w-3 h-3" /> Sent</> : <><MessageSquare className="w-3 h-3" /> {isRowSending ? '...' : 'SMS'}</>}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={isRowSending || (!saved && (!canMark || isPastDateBlocked))}
-                            onClick={() => handleRowSmsAlert(s, rec.status)}
-                            className={`h-[34px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap ${
-                              saved?.alertSent
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-white text-slate-600 border-slate-200'
-                            }`}
-                          >
-                            {saved?.alertSent ? <><Check className="w-3 h-3" /> Sent</> : <><MessageSquare className="w-3 h-3" /> Alert</>}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
+                    );
+                  })
+                )}
+              </div>
             </div>
 
-            {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-[11px]">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+            {/* Desktop Table — 6 clean columns, zero horizontal scroll */}
+            <div className="hidden md:block">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wide">
                   <tr>
-                    <th className="px-2.5 py-2.5 text-left">{isTeacher ? 'Roll No' : 'Adm / Roll'}</th>
-                    <th className="px-2.5 py-2.5 text-left">Student</th>
-                    <th className="px-2.5 py-2.5 text-left">Father Name</th>
-                    <th className="px-2 py-2.5 text-left">Sec</th>
-                    <th className="px-2.5 py-2.5 text-left">Attendance Status</th>
-                    <th className="px-2 py-2.5 text-left">Arrival Time</th>
-                    <th className="px-2.5 py-2.5 text-left">Remarks</th>
-                    <th className="px-2.5 py-2.5 text-right">Actions</th>
+                    <th className="px-3 py-2.5 text-left">{isTeacher ? 'Roll No' : 'Adm / Roll'}</th>
+                    <th className="px-3 py-2.5 text-left">Student</th>
+                    <th className="px-3 py-2.5 text-left">Father Name</th>
+                    <th className="px-2.5 py-2.5 text-left">Sec</th>
+                    <th className="px-3 py-2.5 text-left">Arrival</th>
+                    <th className="px-3 py-2.5 text-right">Attendance Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {visibleStudents.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-slate-400 text-xs">
+                      <td colSpan={6} className="px-4 py-10 text-center text-slate-400 text-xs">
                         {students.length === 0
                           ? 'No active students found in this class/section.'
                           : 'No students match your current search or status filter.'}
@@ -954,67 +978,79 @@ export default function StudentAttendanceScreen() {
                     </tr>
                   ) : (
                     visibleStudents.map((s) => {
-                      const rec = draft[s.id] || { status: 'Present', remarks: '' };
+                      const rec = draft[s.id] || { status: '', arrivalTime: '' };
                       const saved = savedMap.get(s.id);
-                      const isModified =
-                        !saved ||
-                        saved.status !== rec.status ||
-                        (saved.remarks || '') !== (rec.remarks || '');
-                      const arrivalDisplay = resolveSavedArrival(saved);
-                      const quickList = QUICK_REMARKS[rec.status] || [];
-                      const isRowSending = sendingRowId === s.id;
+                      const isModified = Boolean(rec.status) && (!saved || saved.status !== rec.status);
+                      const arrivalDisplay = resolveArrivalDisplay(rec, saved);
 
                       return (
                         <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="px-2.5 py-2 font-mono font-semibold text-slate-700 whitespace-nowrap">
+                          <td className="px-3 py-2 font-mono font-semibold text-slate-700 whitespace-nowrap">
                             {isTeacher ? (
                               <div>#{s.rollNo ?? '—'}</div>
                             ) : (
                               <>
-                                <div className="text-primary-700">{s.admissionNo}</div>
-                                <div className="text-[9.5px] font-bold text-slate-500">Roll #{s.rollNo ?? '—'}</div>
+                                <div className="text-primary-700 text-[11px]">{s.admissionNo}</div>
+                                <div className="text-[10px] font-bold text-slate-500">Roll #{s.rollNo ?? '—'}</div>
                               </>
                             )}
                           </td>
-                          <td className="px-2.5 py-2">
-                            <div className="flex items-center gap-2">
+                          <td className="px-3 py-2">
+                            <div className="flex items-center gap-2.5">
                               <StudentAvatar student={s} />
-                              <div className="min-w-0">
-                                <div className="font-semibold text-slate-900 flex items-center gap-1 leading-tight">
-                                  <span className="truncate max-w-[130px]" title={s.name}>{s.name}</span>
-                                  {saved && !isModified && (
-                                    <span className="text-[9px] px-1 py-0.5 bg-slate-100 text-slate-500 rounded font-medium shrink-0">
-                                      Saved
-                                    </span>
-                                  )}
-                                  {saved && isModified && (
-                                    <span className="text-[9px] px-1 py-0.5 bg-amber-100 text-amber-800 rounded font-medium shrink-0">
-                                      Edited
-                                    </span>
-                                  )}
-                                </div>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-semibold text-slate-900 truncate" title={s.name}>{s.name}</span>
+                                {saved && isModified && (
+                                  <span className="inline-flex items-center gap-1 text-[9.5px] px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-full font-semibold shrink-0">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                    Edited
+                                  </span>
+                                )}
+                                {!saved && rec.status && (
+                                  <span className="inline-flex items-center gap-1 text-[9.5px] px-1.5 py-0.5 bg-primary-50 text-primary-700 border border-primary-200 rounded-full font-semibold shrink-0">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
+                                    Marked
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </td>
-                          <td className="px-2.5 py-2">
-                            <div className="text-slate-700 font-medium truncate max-w-[125px]" title={s.fatherName}>
+                          <td className="px-3 py-2">
+                            <div className="text-slate-700 font-medium truncate max-w-[170px]" title={s.fatherName}>
                               {s.fatherName || '—'}
                             </div>
                             {s.phone && <div className="text-[10px] text-slate-400 font-mono leading-tight">{s.phone}</div>}
                           </td>
-                          <td className="px-2 py-2 text-slate-600 whitespace-nowrap">Sec {s.section}</td>
-                          <td className="px-2.5 py-2 whitespace-nowrap">
-                            <div className="inline-flex gap-1">
+                          <td className="px-2.5 py-2 text-slate-600 whitespace-nowrap">Sec {s.section}</td>
+                          <td className="px-3 py-2 whitespace-nowrap font-mono tabular-nums text-[11px] text-slate-600">
+                            {rec.status === 'Present' || rec.status === 'Late' ? (
+                              <span>{arrivalDisplay}</span>
+                            ) : (
+                              <span className="text-slate-300">—</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100 border border-slate-200/70">
                               {STATUS_OPTIONS.map((opt) => {
                                 const active = rec.status === opt.code;
+                                const activeBg =
+                                  opt.code === 'Present'
+                                    ? 'bg-primary-600 text-white shadow-xs'
+                                    : opt.code === 'Absent'
+                                    ? 'bg-rose-600 text-white shadow-xs'
+                                    : opt.code === 'Late'
+                                    ? 'bg-amber-500 text-white shadow-xs'
+                                    : 'bg-sky-600 text-white shadow-xs';
                                 return (
                                   <button
                                     key={opt.code}
                                     type="button"
                                     disabled={!canMark || isPastDateBlocked}
                                     onClick={() => setStudentStatus(s.id, opt.code)}
-                                    className={`px-2 py-1 rounded-md border text-[11px] font-semibold transition-colors disabled:opacity-60 ${
-                                      active ? opt.active : opt.idle
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all active:scale-95 disabled:opacity-50 ${
+                                      active
+                                        ? activeBg
+                                        : 'text-slate-500 hover:text-slate-800 hover:bg-white/70'
                                     }`}
                                   >
                                     {opt.code}
@@ -1022,86 +1058,6 @@ export default function StudentAttendanceScreen() {
                                 );
                               })}
                             </div>
-                          </td>
-                          <td className="px-2 py-2 whitespace-nowrap font-mono text-slate-700">
-                            {saved && (saved.status === 'Present' || saved.status === 'Late') ? (
-                              <span title={saved.markedAt ? `Recorded at ${saved.markedAt}` : 'Saved arrival time'}>
-                                {arrivalDisplay}
-                              </span>
-                            ) : (
-                              <span className="text-slate-400">—</span>
-                            )}
-                          </td>
-                          <td className="px-2.5 py-2">
-                            <input
-                              type="text"
-                              list={`rem_${s.id}`}
-                              disabled={!canMark || isPastDateBlocked}
-                              placeholder={quickList[0] || 'Optional note...'}
-                              value={rec.remarks}
-                              onChange={(e) => updateStudentRemarks(s.id, e.target.value)}
-                              className="w-full min-w-[110px] max-w-[145px] px-2 py-1 border border-slate-200 rounded-md text-[11px] disabled:bg-slate-50"
-                            />
-                            <datalist id={`rem_${s.id}`}>
-                              {quickList.map((txt) => (
-                                <option key={txt} value={txt} />
-                              ))}
-                            </datalist>
-                          </td>
-                          <td className="px-2.5 py-2 text-right whitespace-nowrap">
-                            {rec.status === 'Leave' ? (
-                              <button
-                                type="button"
-                                onClick={() => setLeaveSlipStudent(s)}
-                                className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1"
-                              >
-                                <FileText className="w-3 h-3" /> Leave Slip
-                              </button>
-                            ) : rec.status === 'Absent' ? (
-                              <button
-                                type="button"
-                                disabled={isRowSending || (!saved && (!canMark || isPastDateBlocked))}
-                                onClick={() => handleRowSmsAlert(s, 'Absent')}
-                                title={saved?.alertSent ? 'Absent SMS sent — click to resend' : 'Send absent SMS alert to guardian'}
-                                className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50 ${
-                                  saved?.alertSent
-                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                                    : 'bg-amber-500 text-white border-amber-500 hover:bg-amber-600 shadow-sm'
-                                }`}
-                              >
-                                {saved?.alertSent ? (
-                                  <>
-                                    <Check className="w-3 h-3" /> Sent
-                                  </>
-                                ) : (
-                                  <>
-                                    <MessageSquare className="w-3 h-3" /> {isRowSending ? 'Sending...' : 'Send SMS'}
-                                  </>
-                                )}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={isRowSending || (!saved && (!canMark || isPastDateBlocked))}
-                                onClick={() => handleRowSmsAlert(s, rec.status)}
-                                title={saved?.alertSent ? 'SMS alert sent — click to resend' : 'Send attendance SMS alert to guardian'}
-                                className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50 ${
-                                  saved?.alertSent
-                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                                }`}
-                              >
-                                {saved?.alertSent ? (
-                                  <>
-                                    <Check className="w-3 h-3" /> Sent
-                                  </>
-                                ) : (
-                                  <>
-                                    <MessageSquare className="w-3 h-3" /> {isRowSending ? 'Sending...' : 'SMS Alert'}
-                                  </>
-                                )}
-                              </button>
-                            )}
                           </td>
                         </tr>
                       );
@@ -1112,21 +1068,19 @@ export default function StudentAttendanceScreen() {
             </div>
 
             {/* Pagination Footer */}
-            <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+            <div className="px-3.5 py-2.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <div className="flex items-center gap-2">
                 <span>
-                  Showing{' '}
                   <strong className="text-slate-800">
                     {filteredStudents.length === 0 ? 0 : (safePage - 1) * effectiveSize + 1}–
                     {Math.min(safePage * effectiveSize, filteredStudents.length)}
                   </strong>{' '}
-                  of <strong className="text-slate-800">{filteredStudents.length}</strong> student(s)
-                  {filteredStudents.length !== students.length ? ` (filtered from ${students.length})` : ''}
+                  of <strong className="text-slate-800">{filteredStudents.length}</strong>
                 </span>
                 <select
                   value={pageSize}
                   onChange={(e) => setPageSize(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
-                  className="px-2 py-1 border border-slate-200 rounded-md bg-white text-[11px] font-medium"
+                  className="px-2 py-1 border border-slate-200 rounded-lg bg-white text-[11px] font-medium"
                 >
                   <option value={15}>15 / page</option>
                   <option value={25}>25 / page</option>
@@ -1141,7 +1095,7 @@ export default function StudentAttendanceScreen() {
                     type="button"
                     disabled={safePage <= 1}
                     onClick={() => setPage(1)}
-                    className="p-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
                   >
                     <ChevronsLeft className="w-3.5 h-3.5" />
                   </button>
@@ -1149,18 +1103,18 @@ export default function StudentAttendanceScreen() {
                     type="button"
                     disabled={safePage <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="p-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
-                  <span className="px-2.5 text-[11px] font-semibold text-slate-700">
-                    Page {safePage} / {totalPages}
+                  <span className="px-2 text-[11px] font-semibold text-slate-700">
+                    {safePage} / {totalPages}
                   </span>
                   <button
                     type="button"
                     disabled={safePage >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="p-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
                   >
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
@@ -1168,7 +1122,7 @@ export default function StudentAttendanceScreen() {
                     type="button"
                     disabled={safePage >= totalPages}
                     onClick={() => setPage(totalPages)}
-                    className="p-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
                   >
                     <ChevronsRight className="w-3.5 h-3.5" />
                   </button>
@@ -1177,7 +1131,7 @@ export default function StudentAttendanceScreen() {
             </div>
           </div>
 
-          {/* Dedicated Printable Daily Attendance List (Print Only — Clean Full-Width A4 List) */}
+          {/* Print-Only Daily Attendance Sheet */}
           <div className="hidden print:block print-sheet bg-white rounded-lg p-4">
             <div className="flex items-start justify-between border-b border-slate-300 pb-3 mb-3">
               <div>
@@ -1207,16 +1161,15 @@ export default function StudentAttendanceScreen() {
                   <th className="border border-slate-300 px-2 py-1.5 text-left">Student Name</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left">Father Name</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left">Sec</th>
-                  <th className="border border-slate-300 px-2 py-1.5 text-left">Status</th>
                   <th className="border border-slate-300 px-2 py-1.5 text-left">Arrival Time</th>
-                  <th className="border border-slate-300 px-2 py-1.5 text-left">Remarks</th>
+                  <th className="border border-slate-300 px-2 py-1.5 text-left">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredStudents.map((s, idx) => {
-                  const rec = draft[s.id] || { status: 'Present', remarks: '' };
+                  const rec = draft[s.id] || { status: '', arrivalTime: '' };
                   const saved = savedMap.get(s.id);
-                  const arrival = resolveSavedArrival(saved);
+                  const arrival = rec.status ? resolveArrivalDisplay(rec, saved) : '—';
                   return (
                     <tr key={s.id}>
                       <td className="border border-slate-300 px-2 py-1">{idx + 1}</td>
@@ -1224,11 +1177,10 @@ export default function StudentAttendanceScreen() {
                       <td className="border border-slate-300 px-2 py-1 font-semibold">{s.name}</td>
                       <td className="border border-slate-300 px-2 py-1">{s.fatherName || '—'}</td>
                       <td className="border border-slate-300 px-2 py-1">{s.section}</td>
-                      <td className="border border-slate-300 px-2 py-1 font-semibold">
-                        {saved ? rec.status : `${rec.status} (Draft)`}
-                      </td>
                       <td className="border border-slate-300 px-2 py-1 font-mono">{arrival}</td>
-                      <td className="border border-slate-300 px-2 py-1">{rec.remarks || '—'}</td>
+                      <td className="border border-slate-300 px-2 py-1 font-semibold">
+                        {saved ? rec.status : rec.status ? `${rec.status} (Draft)` : 'Unmarked'}
+                      </td>
                     </tr>
                   );
                 })}
@@ -1238,16 +1190,16 @@ export default function StudentAttendanceScreen() {
         </>
       )}
 
-      {/* TAB 2: MONTHLY REGISTER */}
+      {/* TAB 2: ENHANCED MONTHLY REGISTER */}
       {tab === 'monthly' && (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm print-sheet">
-          {/* Print Header for Monthly Summary */}
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs print-sheet">
+          {/* Print Header */}
           <div className="hidden print:flex items-start justify-between border-b border-slate-300 p-4 mb-2">
             <div>
               <h2 className="text-base font-bold text-slate-900">{school.schoolName || 'My School'}</h2>
               <div className="text-xs font-semibold text-slate-700">
                 Monthly Attendance Summary — {selectedClassObj?.name || 'Class'}{' '}
-                {section ? `(Section ${section})` : '(All Sections)'} · {month}
+                {section ? `(Section ${section})` : '(All Sections)'} · {formatMonthLabel(month)}
               </div>
             </div>
             <div className="text-right text-[11px] text-slate-600">
@@ -1256,93 +1208,176 @@ export default function StudentAttendanceScreen() {
             </div>
           </div>
 
-          <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 no-print">
+          <div className="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 no-print">
             <div className="text-xs font-bold text-slate-800">
-              Monthly Attendance Register — {selectedClassObj?.name || 'Class'}{' '}
-              {section ? `(Sec ${section})` : ''} · {month}
+              {selectedClassObj?.name || 'Class'}{section ? ` · Sec ${section}` : ''} — {formatMonthLabel(month)}
             </div>
             <div className="flex items-center gap-3 text-[11px] text-slate-500">
-              {sumFetching && <span>Refreshing...</span>}
               <span>{filteredMonthlyRows.length} student(s)</span>
-              <span className="hidden sm:inline">
-                Legend: <strong className="text-emerald-700">P</strong> Present ·{' '}
-                <strong className="text-amber-700">Lt</strong> Late ·{' '}
-                <strong className="text-rose-700">A</strong> Absent ·{' '}
-                <strong className="text-sky-700">Lv</strong> Leave
-              </span>
+              {monthlyView === 'matrix' && (
+                <span className="hidden sm:inline">
+                  <strong className="text-emerald-700">P</strong> Present ·{' '}
+                  <strong className="text-amber-700">Lt</strong> Late ·{' '}
+                  <strong className="text-rose-700">A</strong> Absent ·{' '}
+                  <strong className="text-sky-700">Lv</strong> Leave
+                </span>
+              )}
             </div>
           </div>
 
           {monthlyView === 'summary' ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wide">
-                  <tr>
-                    <th className="px-2.5 py-2.5 text-left whitespace-nowrap">{isTeacher ? 'Roll No' : 'Adm / Roll'}</th>
-                    <th className="px-2.5 py-2.5 text-left">Student Name</th>
-                    <th className="px-2.5 py-2.5 text-left">Father Name</th>
-                    <th className="px-2.5 py-2.5 text-left whitespace-nowrap">Section</th>
-                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Present</th>
-                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Late</th>
-                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Absent</th>
-                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Leave</th>
-                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Days</th>
-                    <th className="px-2.5 py-2.5 text-right whitespace-nowrap">Rate %</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredMonthlyRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
-                        No matching attendance records for this month.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredMonthlyRows.map((r) => (
-                      <tr key={r.studentId} className="hover:bg-slate-50/70">
-                        <td className="px-2.5 py-2 font-mono font-semibold text-slate-700 whitespace-nowrap">
-                          {isTeacher ? (
-                            <div>#{r.rollNo ?? '—'}</div>
-                          ) : (
-                            <>
-                              <div className="text-primary-700">{r.admissionNo}</div>
-                              <div className="text-[9.5px] font-bold text-slate-500">Roll #{r.rollNo ?? '—'}</div>
-                            </>
-                          )}
-                        </td>
-                        <td className="px-2.5 py-2 font-semibold text-slate-900 max-w-[160px] truncate" title={r.studentName}>{r.studentName}</td>
-                        <td className="px-2.5 py-2 text-slate-600 max-w-[150px] truncate" title={r.fatherName || ''}>{r.fatherName || '—'}</td>
-                        <td className="px-2.5 py-2 text-slate-600 whitespace-nowrap">Sec {r.section}</td>
-                        <td className="px-2 py-2 text-center font-semibold text-emerald-700">{r.Present}</td>
-                        <td className="px-2 py-2 text-center font-semibold text-amber-700">{r.Late || 0}</td>
-                        <td className="px-2 py-2 text-center font-semibold text-rose-700">{r.Absent}</td>
-                        <td className="px-2 py-2 text-center font-semibold text-sky-700">{r.Leave}</td>
-                        <td className="px-2 py-2 text-center text-slate-600">{r.total}</td>
-                        <td className="px-2.5 py-2 text-right font-bold whitespace-nowrap">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] ${
-                              r.total === 0
-                                ? 'bg-slate-100 text-slate-500'
-                                : r.attendancePct >= 75
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-rose-50 text-rose-700'
-                            }`}
-                          >
+            <>
+              {/* Mobile Cards for Monthly Summary */}
+              <div className="md:hidden divide-y divide-slate-100 no-print">
+                {filteredMonthlyRows.length === 0 ? (
+                  <div className="px-4 py-10 text-center text-slate-400 text-xs">
+                    No matching attendance records for this month.
+                  </div>
+                ) : (
+                  filteredMonthlyRows.map((r) => {
+                    const barColor = r.total === 0 ? 'bg-slate-200' : r.attendancePct >= 75 ? 'bg-emerald-500' : 'bg-rose-500';
+                    const badgeCls =
+                      r.total === 0
+                        ? 'bg-slate-100 text-slate-500'
+                        : r.attendancePct >= 75
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-rose-50 text-rose-700';
+
+                    return (
+                      <div key={r.studentId} className="p-3.5 space-y-2">
+                        <div className="flex items-center gap-2.5">
+                          <StudentAvatar student={{ photoUrl: r.photoUrl }} name={r.studentName} />
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-bold text-slate-900 truncate">{r.studentName}</div>
+                            <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                              {!isTeacher && <span className="font-mono font-semibold text-primary-700">{r.admissionNo}</span>}
+                              <span className="font-mono font-semibold text-slate-700">Roll #{r.rollNo ?? '—'}</span>
+                              <span className="text-slate-300">·</span>
+                              <span>Sec {r.section}</span>
+                            </div>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${badgeCls}`}>
                             {r.total ? `${r.attendancePct}%` : '—'}
                           </span>
+                        </div>
+
+                        {/* Progress bar */}
+                        <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${barColor}`}
+                            style={{ width: `${r.total ? r.attendancePct : 0}%` }}
+                          />
+                        </div>
+
+                        {/* Compact P / Lt / A / Lv breakdown */}
+                        <div className="grid grid-cols-4 gap-1.5 text-center text-[10px]">
+                          <div className="rounded-lg bg-emerald-50/70 py-1">
+                            <div className="font-bold text-emerald-700 text-xs">{r.Present}</div>
+                            <div className="text-emerald-700/75 font-medium">Present</div>
+                          </div>
+                          <div className="rounded-lg bg-amber-50/70 py-1">
+                            <div className="font-bold text-amber-700 text-xs">{r.Late || 0}</div>
+                            <div className="text-amber-700/75 font-medium">Late</div>
+                          </div>
+                          <div className="rounded-lg bg-rose-50/70 py-1">
+                            <div className="font-bold text-rose-700 text-xs">{r.Absent}</div>
+                            <div className="text-rose-700/75 font-medium">Absent</div>
+                          </div>
+                          <div className="rounded-lg bg-sky-50/70 py-1">
+                            <div className="font-bold text-sky-700 text-xs">{r.Leave}</div>
+                            <div className="text-sky-700/75 font-medium">Leave</div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Desktop Summary Table (also used for print) */}
+              <div className="hidden md:block print:block overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wide">
+                    <tr>
+                      <th className="px-3 py-2.5 text-left whitespace-nowrap">{isTeacher ? 'Roll No' : 'Adm / Roll'}</th>
+                      <th className="px-3 py-2.5 text-left">Student Name</th>
+                      <th className="px-3 py-2.5 text-left">Father Name</th>
+                      <th className="px-2.5 py-2.5 text-left whitespace-nowrap">Sec</th>
+                      <th className="px-2 py-2.5 text-center whitespace-nowrap">Present</th>
+                      <th className="px-2 py-2.5 text-center whitespace-nowrap">Late</th>
+                      <th className="px-2 py-2.5 text-center whitespace-nowrap">Absent</th>
+                      <th className="px-2 py-2.5 text-center whitespace-nowrap">Leave</th>
+                      <th className="px-2 py-2.5 text-center whitespace-nowrap">Days</th>
+                      <th className="px-3 py-2.5 text-right whitespace-nowrap">Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredMonthlyRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
+                          No matching attendance records for this month.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    ) : (
+                      filteredMonthlyRows.map((r) => {
+                        const barColor = r.total === 0 ? 'bg-slate-200' : r.attendancePct >= 75 ? 'bg-emerald-500' : 'bg-rose-500';
+                        return (
+                          <tr key={r.studentId} className="hover:bg-slate-50/70">
+                            <td className="px-3 py-2 font-mono font-semibold text-slate-700 whitespace-nowrap">
+                              {isTeacher ? (
+                                <div>#{r.rollNo ?? '—'}</div>
+                              ) : (
+                                <>
+                                  <div className="text-primary-700 text-[11px]">{r.admissionNo}</div>
+                                  <div className="text-[10px] font-bold text-slate-500">Roll #{r.rollNo ?? '—'}</div>
+                                </>
+                              )}
+                            </td>
+                            <td className="px-3 py-2">
+                              <div className="flex items-center gap-2">
+                                <span className="no-print"><StudentAvatar student={{ photoUrl: r.photoUrl }} name={r.studentName} /></span>
+                                <span className="font-semibold text-slate-900 truncate max-w-[160px]" title={r.studentName}>{r.studentName}</span>
+                              </div>
+                            </td>
+                            <td className="px-3 py-2 text-slate-600 max-w-[150px] truncate" title={r.fatherName || ''}>{r.fatherName || '—'}</td>
+                            <td className="px-2.5 py-2 text-slate-600 whitespace-nowrap">Sec {r.section}</td>
+                            <td className="px-2 py-2 text-center font-semibold text-emerald-700">{r.Present}</td>
+                            <td className="px-2 py-2 text-center font-semibold text-amber-700">{r.Late || 0}</td>
+                            <td className="px-2 py-2 text-center font-semibold text-rose-700">{r.Absent}</td>
+                            <td className="px-2 py-2 text-center font-semibold text-sky-700">{r.Leave}</td>
+                            <td className="px-2 py-2 text-center text-slate-600">{r.total}</td>
+                            <td className="px-3 py-2 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center justify-end gap-2">
+                                <div className="hidden lg:block w-14 h-1.5 rounded-full bg-slate-100 overflow-hidden no-print">
+                                  <div className={`h-full rounded-full ${barColor}`} style={{ width: `${r.total ? r.attendancePct : 0}%` }} />
+                                </div>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                    r.total === 0
+                                      ? 'bg-slate-100 text-slate-500'
+                                      : r.attendancePct >= 75
+                                      ? 'bg-emerald-50 text-emerald-700'
+                                      : 'bg-rose-50 text-rose-700'
+                                  }`}
+                                >
+                                  {r.total ? `${r.attendancePct}%` : '—'}
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
           ) : (
             <div className="overflow-x-auto thin-scroll">
               <table className="w-full text-[11px]">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                   <tr>
-                    <th className="px-2 sm:px-3 py-2.5 text-left sticky left-0 bg-slate-50 z-10 min-w-[120px] sm:min-w-[160px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Student</th>
+                    <th className="px-2 sm:px-3 py-2.5 text-left sticky left-0 bg-slate-50 z-10 min-w-[125px] sm:min-w-[165px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Student</th>
                     {monthDays.map((d) => (
                       <th
                         key={d.iso}
@@ -1367,8 +1402,10 @@ export default function StudentAttendanceScreen() {
                     filteredMonthlyRows.map((r) => (
                       <tr key={r.studentId} className="hover:bg-slate-50/70">
                         <td className="px-2 sm:px-3 py-2 sticky left-0 bg-white z-10 border-r border-slate-100 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
-                          <div className="font-semibold text-slate-900 truncate max-w-[110px] sm:max-w-[145px]">{r.studentName}</div>
-                          <div className="text-[10px] text-slate-400 font-mono">{isTeacher ? `Roll #${r.rollNo ?? '—'}` : `${r.admissionNo} · Roll #${r.rollNo ?? '—'}`}</div>
+                          <div className="font-semibold text-slate-900 truncate max-w-[115px] sm:max-w-[150px]">{r.studentName}</div>
+                          <div className="text-[10px] text-slate-400 font-mono">
+                            {isTeacher ? `Roll #${r.rollNo ?? '—'}` : `${r.admissionNo} · Roll #${r.rollNo ?? '—'}`}
+                          </div>
                         </td>
                         {monthDays.map((d) => {
                           const st = r.daily?.[d.iso];
@@ -1392,7 +1429,7 @@ export default function StudentAttendanceScreen() {
                               key={d.iso}
                               title={
                                 st
-                                  ? `${formatPKDate(d.iso)}: ${st}${detail?.arrivalTime ? ` (${formatTime12h(detail.arrivalTime)})` : ''}${detail?.remarks ? ` — ${detail.remarks}` : ''}`
+                                  ? `${formatPKDate(d.iso)}: ${st}${detail?.arrivalTime ? ` (${formatTime12h(detail.arrivalTime)})` : ''}`
                                   : formatPKDate(d.iso)
                               }
                               className={`px-1 py-2 text-center border-l border-slate-50 ${cellStyle}`}
@@ -1413,75 +1450,6 @@ export default function StudentAttendanceScreen() {
           )}
         </div>
       )}
-
-      {/* Leave Slip Modal */}
-      <Modal
-        open={Boolean(leaveSlipStudent)}
-        onClose={() => setLeaveSlipStudent(null)}
-        title="Student Leave Slip"
-        maxWidth="max-w-md"
-      >
-        {leaveSlipStudent && (
-          <div className="space-y-4 text-xs">
-            <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/70 space-y-2.5">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                <div>
-                  <div className="font-bold text-slate-900">{school.schoolName || 'My School'}</div>
-                  <div className="text-[10px] text-slate-500">Student Leave Verification Slip</div>
-                </div>
-                <Badge label="Leave" />
-              </div>
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <div>
-                  <div className="text-[10px] text-slate-400">Student Name</div>
-                  <div className="font-semibold text-slate-900">{leaveSlipStudent.name}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-400">Admission No</div>
-                  <div className="font-mono font-semibold text-slate-800">{leaveSlipStudent.admissionNo}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-400">Class / Section</div>
-                  <div className="font-medium text-slate-700">
-                    {selectedClassObj?.name || 'Class'} · Sec {leaveSlipStudent.section}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-400">Leave Date</div>
-                  <div className="font-mono font-semibold text-slate-800">{formatPKDate(date)}</div>
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] text-slate-400">Reason / Remarks</div>
-                <div className="font-medium text-slate-800 mt-0.5">
-                  {leaveSlipDraft?.remarks || leaveSlipSaved?.remarks || 'Approved Leave'}
-                </div>
-              </div>
-              {leaveSlipSaved?.markedByName && (
-                <div className="text-[10px] text-slate-400 pt-1 border-t border-slate-200">
-                  Recorded by {leaveSlipSaved.markedByName} ({leaveSlipSaved.markedAt || ''})
-                </div>
-              )}
-            </div>
-            <div className="flex justify-end gap-2 no-print">
-              <button
-                type="button"
-                onClick={() => handleRowSmsAlert(leaveSlipStudent, 'Leave')}
-                className="px-3 py-2 bg-primary-50 hover:bg-primary-100 text-primary-700 border border-primary-200 rounded-lg font-semibold flex items-center gap-1.5"
-              >
-                <MessageSquare className="w-3.5 h-3.5" /> Send SMS Alert
-              </button>
-              <button
-                type="button"
-                onClick={() => setLeaveSlipStudent(null)}
-                className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }
