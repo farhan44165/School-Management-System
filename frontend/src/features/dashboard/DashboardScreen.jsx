@@ -229,17 +229,33 @@ export default function DashboardScreen() {
         <div className="absolute bottom-0 left-0 w-56 h-56 rounded-full bg-black/10 translate-y-1/3 -translate-x-1/4 pointer-events-none" />
 
         {/* ── Row 1: meta + quick actions ── */}
-        <div className="relative px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 sm:pb-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 border-b border-white/10">
+        <div className="relative px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-4 flex items-center justify-between gap-2 sm:flex-wrap border-b border-white/10">
           {/* Session & date pill */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 bg-white/10 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-semibold w-fit max-w-full">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 bg-white/10 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-semibold min-w-0">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
             <span className="whitespace-nowrap">Session: {activeSessionName}</span>
             <span className="text-white/30">|</span>
             <span className="whitespace-nowrap">{formatPKDateFriendly(today)}</span>
           </div>
 
-          {/* Quick action buttons — scrollable strip on mobile, wrapped on larger screens */}
-          <div className="flex items-center gap-2 overflow-x-auto hide-scroll pb-0.5 sm:pb-0 sm:flex-wrap -mx-1 px-1">
+          {/* Mobile: compact icon-only Customize button */}
+          <button
+            type="button"
+            onClick={() => setEditMode((v) => !v)}
+            title={editMode ? 'Done customizing' : 'Customize dashboard'}
+            aria-label={editMode ? 'Done customizing' : 'Customize dashboard'}
+            className={`sm:hidden h-8 px-2.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1 border transition-all shrink-0 ${
+              editMode
+                ? 'bg-white text-[#0b4f52] border-transparent shadow-sm'
+                : 'bg-white/10 hover:bg-white/20 text-white border-white/10'
+            }`}
+          >
+            <Settings2 className="w-3.5 h-3.5 shrink-0" />
+            {editMode && <span>Done</span>}
+          </button>
+
+          {/* Tablet / Desktop: full quick action buttons */}
+          <div className="hidden sm:flex items-center gap-2 flex-wrap">
             <Link to="/admissions" className="h-8 px-3.5 bg-white text-[#0b4f52] text-xs font-bold rounded-lg hover:bg-white/90 inline-flex items-center gap-1.5 shadow-sm transition-all whitespace-nowrap shrink-0">
               <GraduationCap className="w-3.5 h-3.5 shrink-0" /> New Admission
             </Link>
