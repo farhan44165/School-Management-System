@@ -82,7 +82,7 @@ export async function createUser(req, res, next) {
         email: norm,
         phone: phone.trim(),
         role,
-        staffId: linkedStaffId || null,
+        staffId: linkedStaffId || '',
         assignedClasses: Array.isArray(assignedClasses) ? assignedClasses : [],
         assignedSubjects: Array.isArray(assignedSubjects) ? assignedSubjects : [],
         passwordHash: hash,

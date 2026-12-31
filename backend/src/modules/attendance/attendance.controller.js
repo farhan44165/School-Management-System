@@ -156,6 +156,7 @@ export async function markAttendance(req, res, next) {
             outTime: nextOut,
             remarks: rec.remarks || '',
             markedBy: req.user.id,
+            markedByName: req.user.name,
             updatedAt: nowTs,
             history: [],
           });

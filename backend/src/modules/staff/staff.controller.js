@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { USER_ROLES } from '../../config/env.js';
 import { db } from '../../storage/db.js';
-import { toDDMMYYYY, todayKarachiISO, uid } from '../../utils/dateKarachi.js';
+import { toDDMMYYYY, timestampKarachi, todayKarachiISO, uid } from '../../utils/dateKarachi.js';
 import { hasText, nonNegativeAmount, validCnic, validPakPhone } from '../../utils/inputCheck.js';
 import { fileStorage } from '../../services/fileStorage.js';
 
@@ -244,6 +244,7 @@ export async function updateStaff(req, res, next) {
       if (nextPhotoUrl !== undefined) target.photoUrl = nextPhotoUrl;
       const userMatch = (draft.users || []).find(
         (u) =>
+          (target.id && u.staffId === target.id) ||
           (prevEmail && (u.email || '').toLowerCase() === prevEmail) ||
           (prevName && (u.name || '').trim().toLowerCase() === prevName)
       );

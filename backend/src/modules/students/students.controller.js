@@ -58,8 +58,7 @@ export function listStudents(req, res) {
 
   let rows = state.students.map((s) => ({ ...s, className: classNames[s.classId] || s.classId }));
   if (req.user.role === USER_ROLES.TEACHER) {
-    const stf = state.staff.find((st) => st.id === req.user.staffId || (st.email && st.email.toLowerCase() === (req.user.email || '').toLowerCase()));
-    const staffId = stf?.id || req.user.staffId || '';
+    const staffId = req.user.staffId || '';
     const inchargePairs = [];
     for (const c of state.classes || []) {
       for (const [sec, tid] of Object.entries(c.sectionTeachers || {})) {
@@ -113,8 +112,7 @@ export function getStudent(req, res) {
   if (!student) return res.status(404).json({ success: false, message: 'Student not found.' });
   const isTeacher = req.user.role === USER_ROLES.TEACHER;
   if (isTeacher) {
-    const stf = state.staff.find((st) => st.id === req.user.staffId || (st.email && st.email.toLowerCase() === (req.user.email || '').toLowerCase()));
-    const staffId = stf?.id || req.user.staffId || '';
+    const staffId = req.user.staffId || '';
     const inchargePairs = [];
     for (const c of state.classes || []) {
       for (const [sec, tid] of Object.entries(c.sectionTeachers || {})) {

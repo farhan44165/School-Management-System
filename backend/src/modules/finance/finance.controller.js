@@ -1,4 +1,4 @@
-import { PAYMENT_CHANNELS_PK } from '../../config/env.js';
+import { PAYMENT_CHANNELS_PK, USER_ROLES } from '../../config/env.js';
 import { db } from '../../storage/db.js';
 import { monthKarachiKey, todayKarachiISO, uid } from '../../utils/dateKarachi.js';
 import { hasText, nonNegativeAmount, positiveAmount } from '../../utils/inputCheck.js';
@@ -189,7 +189,7 @@ export async function updateExpense(req, res, next) {
     const updated = await db.commit((draft) => {
       const exp = draft.finance.expenses.find((e) => e.id === req.params.id);
       if (!exp) throw Object.assign(new Error('Expense not found.'), { statusCode: 404 });
-      if (req.user.role === 'Office Staff' && exp.status !== 'Pending') {
+      if (req.user.role === USER_ROLES.STAFF && exp.status !== 'Pending') {
         throw Object.assign(new Error('Only Principal or School Admin can edit processed expenses.'), { statusCode: 403 });
       }
 

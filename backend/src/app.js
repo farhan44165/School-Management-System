@@ -42,7 +42,9 @@ const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(null, false);
+    const corsErr = new Error(`CORS: origin "${origin}" is not allowed.`);
+    corsErr.statusCode = 403;
+    return callback(corsErr);
   },
   credentials: true,
 }));

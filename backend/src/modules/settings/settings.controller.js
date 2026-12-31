@@ -170,7 +170,8 @@ export async function clearAllData(req, res, next) {
     const bcrypt = await import('bcryptjs');
     const state = db.read();
     const adminUser = state.users.find((u) => u.id === req.user.id);
-    if (!adminUser || !bcrypt.default.compareSync(String(password), adminUser.passwordHash)) {
+    const passwordMatch = adminUser ? await bcrypt.default.compare(String(password), adminUser.passwordHash) : false;
+    if (!passwordMatch) {
       return res.status(403).json({ success: false, message: 'Incorrect password. Deletion denied.' });
     }
 

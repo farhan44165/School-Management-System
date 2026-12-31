@@ -190,6 +190,7 @@ export async function generateMonthly(req, res, next) {
         module: 'Fees',
         details: `Generated ${generated} invoices for ${month} (${skipped} skipped).`,
       });
+      draft.meta.lastAutoBillingMonth = month;
       return { generated, skipped, month };
     });
     res.json({ success: true, data: result });
