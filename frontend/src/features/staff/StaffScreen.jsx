@@ -277,52 +277,52 @@ export default function StaffScreen() {
           <p className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none">
             {formatPKR(monthlyLiability)}
           </p>
-          <p className="text-[10px] text-white/50 mt-1.5">Combined basic &amp; allowances for {activeStaff.length} active staff</p>
+          <p className="text-[10px] text-white/50 mt-1 hidden sm:block">Combined basic &amp; allowances for {activeStaff.length} active staff</p>
         </div>
 
-        <div className="relative mx-4 sm:mx-5 border-t border-white/10" />
+        <div className="relative mx-3.5 sm:mx-5 border-t border-white/10" />
 
         <div className="relative grid grid-cols-3 divide-x divide-white/10">
           <button
             type="button"
             onClick={() => { setTab('directory'); setFacultyFilter('all'); setStatusFilter('Active'); }}
-            className="text-left px-3 py-3 sm:px-4 sm:py-4 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
+            className="text-left px-3 py-2 sm:px-4 sm:py-3.5 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
           >
-            <div className="flex items-center gap-1 mb-1">
+            <div className="flex items-center gap-1 mb-0.5">
               <span className="w-4 h-4 rounded-full bg-emerald-400/20 flex items-center justify-center shrink-0">
                 <Users className="w-2.5 h-2.5 text-emerald-300" />
               </span>
               <span className="text-[9px] sm:text-[10px] font-semibold text-white/60 uppercase tracking-wide truncate">Active</span>
             </div>
-            <p className="text-base sm:text-lg font-bold tabular-nums text-white">{activeStaff.length}</p>
+            <p className="text-sm sm:text-lg font-bold tabular-nums text-white">{activeStaff.length}</p>
           </button>
 
           <button
             type="button"
             onClick={() => { setTab('directory'); setFacultyFilter('teachers'); setStatusFilter('Active'); }}
-            className="text-left px-3 py-3 sm:px-4 sm:py-4 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
+            className="text-left px-3 py-2 sm:px-4 sm:py-3.5 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
           >
-            <div className="flex items-center gap-1 mb-1">
+            <div className="flex items-center gap-1 mb-0.5">
               <span className="w-4 h-4 rounded-full bg-sky-400/20 flex items-center justify-center shrink-0">
                 <GraduationCap className="w-2.5 h-2.5 text-sky-300" />
               </span>
               <span className="text-[9px] sm:text-[10px] font-semibold text-white/60 uppercase tracking-wide truncate">Teachers</span>
             </div>
-            <p className="text-base sm:text-lg font-bold tabular-nums text-white">{teacherCount}</p>
+            <p className="text-sm sm:text-lg font-bold tabular-nums text-white">{teacherCount}</p>
           </button>
 
           <button
             type="button"
             onClick={() => { setTab('directory'); setFacultyFilter('nonteachers'); setStatusFilter('Active'); }}
-            className="text-left px-3 py-3 sm:px-4 sm:py-4 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
+            className="text-left px-3 py-2 sm:px-4 sm:py-3.5 hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer"
           >
-            <div className="flex items-center gap-1 mb-1">
+            <div className="flex items-center gap-1 mb-0.5">
               <span className="w-4 h-4 rounded-full bg-amber-400/20 flex items-center justify-center shrink-0">
                 <Briefcase className="w-2.5 h-2.5 text-amber-300" />
               </span>
               <span className="text-[9px] sm:text-[10px] font-semibold text-white/60 uppercase tracking-wide truncate">Support</span>
             </div>
-            <p className="text-base sm:text-lg font-bold tabular-nums text-white">{supportCount}</p>
+            <p className="text-sm sm:text-lg font-bold tabular-nums text-white">{supportCount}</p>
           </button>
         </div>
       </div>
@@ -618,10 +618,26 @@ export default function StaffScreen() {
             </div>
           )}
 
-          {/* Status Filter Pills + Bulk Actions */}
+          {/* Status Filter + Bulk Actions — single compact row on mobile, zero scrollbar */}
           {payrolls.length > 0 && (
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 thin-scroll">
+            <div className="flex items-center justify-between gap-2">
+              {/* Mobile: compact status dropdown */}
+              <select
+                value={payrollStatusFilter}
+                onChange={(e) => setPayrollStatusFilter(e.target.value)}
+                aria-label="Filter payroll status"
+                className="sm:hidden flex-1 min-w-0 h-9 px-2.5 border border-slate-200 rounded-xl bg-white text-xs font-semibold text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
+              >
+                <option value="">All ({payrolls.length})</option>
+                {['Pending', 'Paid', 'Delivered', 'On Hold'].map((st) => (
+                  <option key={st} value={st}>
+                    {st} ({payrolls.filter((p) => p.status === st).length})
+                  </option>
+                ))}
+              </select>
+
+              {/* Desktop: crisp wrapping status pills */}
+              <div className="hidden sm:flex flex-wrap items-center gap-1.5">
                 {['', 'Pending', 'Paid', 'Delivered', 'On Hold'].map((st) => {
                   const cnt = st ? payrolls.filter((p) => p.status === st).length : payrolls.length;
                   return (
@@ -629,18 +645,20 @@ export default function StaffScreen() {
                       key={st || 'ALL'}
                       type="button"
                       onClick={() => setPayrollStatusFilter(st)}
-                      className={`px-3 py-1.5 rounded-xl font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${payrollStatusFilter === st
-                        ? 'bg-primary-600 text-white border-primary-600 shadow-sm'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                        }`}
+                      className={`px-3 py-1.5 rounded-xl font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
+                        payrollStatusFilter === st
+                          ? 'bg-primary-600 text-white border-primary-600 shadow-sm'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
                     >
                       {st || 'All'} <span className={payrollStatusFilter === st ? 'text-white/80' : 'text-slate-400'}>({cnt})</span>
                     </button>
                   );
                 })}
               </div>
+
               {isPrincipalOrAdmin && (
-                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={async () => {
@@ -649,9 +667,12 @@ export default function StaffScreen() {
                         dispatch(pushToast({ message: `Marked ${r.data.updated} slip(s) as Paid.` }));
                       } catch { }
                     }}
-                    className="h-9 px-3 rounded-xl bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100 font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                    title="Mark All Paid"
+                    className="h-9 px-2.5 sm:px-3 rounded-xl bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                   >
-                    <CheckCheck className="w-3.5 h-3.5 shrink-0" /> Mark All Paid
+                    <CheckCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span className="sm:hidden">Paid</span>
+                    <span className="hidden sm:inline">Mark All Paid</span>
                   </button>
                   <button
                     type="button"
@@ -661,9 +682,12 @@ export default function StaffScreen() {
                         dispatch(pushToast({ message: `Marked ${r.data.updated} slip(s) as Delivered.` }));
                       } catch { }
                     }}
-                    className="h-9 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                    title="Mark All Delivered"
+                    className="h-9 px-2.5 sm:px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                   >
-                    <CheckCheck className="w-3.5 h-3.5 shrink-0" /> Mark All Delivered
+                    <CheckCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span className="sm:hidden">Delivered</span>
+                    <span className="hidden sm:inline">Mark All Delivered</span>
                   </button>
                 </div>
               )}
